@@ -197,37 +197,64 @@ namespace inputcoe
         }
     } // namespace detail
 
-    glm::vec2 mouse_position() { return g_current_mouse_position; }
+    glm::vec2 mouse_position()
+    {
+        return g_current_mouse_position;
+    }
 
-    glm::vec2 mouse_position_normalized() { return g_current_mouse_position_normalized; }
+    glm::vec2 mouse_position_normalized()
+    {
+        return g_current_mouse_position_normalized;
+    }
 
-    glm::vec2 mouse_delta() { return g_current_mouse_position - g_previous_mouse_position; }
+    glm::vec2 mouse_delta()
+    {
+        return g_current_mouse_position - g_previous_mouse_position;
+    }
 
     glm::vec2 mouse_delta_normalized()
     {
         return g_current_mouse_position_normalized - g_previous_mouse_position_normalized;
     }
 
-    bool pressed(key key_) { return !g_previous_pressed_keys[key_] && g_current_pressed_keys[key_]; }
+    bool pressed(key key_)
+    {
+        return !g_previous_pressed_keys[key_] && g_current_pressed_keys[key_];
+    }
 
     bool pressed(mouse_button button)
     {
         return !g_previous_pressed_mouse_buttons[button] && g_current_pressed_mouse_buttons[button];
     }
 
-    bool released(key key_) { return g_previous_pressed_keys[key_] && !g_current_pressed_keys[key_]; }
+    bool released(key key_)
+    {
+        return g_previous_pressed_keys[key_] && !g_current_pressed_keys[key_];
+    }
 
     bool released(mouse_button button)
     {
         return g_previous_pressed_mouse_buttons[button] && !g_current_pressed_mouse_buttons[button];
     }
 
-    bool down(key key_) { return g_current_pressed_keys[key_]; }
+    bool down(key key_)
+    {
+        return g_current_pressed_keys[key_];
+    }
 
-    bool down(mouse_button button) { return g_current_pressed_mouse_buttons[button]; }
+    bool down(mouse_button button)
+    {
+        return g_current_pressed_mouse_buttons[button];
+    }
 
-    bool up(key key_) { return !g_current_pressed_keys[key_]; }
+    bool up(key key_)
+    {
+        return !g_current_pressed_keys[key_];
+    }
 
-    bool up(mouse_button button) { return !g_current_pressed_mouse_buttons[button]; }
+    bool up(mouse_button button)
+    {
+        return !g_current_pressed_mouse_buttons[button];
+    }
 
 } // namespace inputcoe

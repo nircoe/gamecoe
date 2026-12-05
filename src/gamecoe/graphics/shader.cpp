@@ -78,7 +78,7 @@ namespace gamecoe
                     std::ifstream file(path);
                     std::string content;
                     if (file) content.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
-                    if (!file || file.bad() || content.empty())
+                    if (!file || content.empty())
                         return std::unexpected(detail::make_error(
                             error_code::file_read_failure, "shader::create(): Failed to read shader file: " + path));
                     return content;
@@ -167,7 +167,10 @@ namespace gamecoe
             m_uniform_locations.clear();
         }
 
-        shader::~shader() { destroy(); }
+        shader::~shader()
+        {
+            destroy();
+        }
 
         std::expected<shader, error> shader::create([[maybe_unused]] const std::string &vertex_path,
                                                     [[maybe_unused]] const std::string &fragment_path,
@@ -237,7 +240,10 @@ namespace gamecoe
 #endif
         }
 
-        std::uint32_t shader::id() const noexcept { return m_id; }
+        std::uint32_t shader::id() const noexcept
+        {
+            return m_id;
+        }
 
         void shader::use() const
         {

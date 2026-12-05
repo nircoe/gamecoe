@@ -17,7 +17,10 @@ using namespace gamecoe;
 
 namespace gamecoe
 {
-    void test_prepare_to_play(game &g) { g.prepare_to_play(); }
+    void test_prepare_to_play(game &g)
+    {
+        g.prepare_to_play();
+    }
     void test_run_systems(game &g)
     {
         if (!g.m_playing) g.prepare_to_play();
@@ -42,7 +45,10 @@ namespace
         buf.spawn();
         buf.spawn();
     }
-    void build_scene_b(command_buffer &buf) { buf.spawn(); }
+    void build_scene_b(command_buffer &buf)
+    {
+        buf.spawn();
+    }
     void build_scene_c(command_buffer &buf)
     {
         buf.spawn();
@@ -63,7 +69,10 @@ namespace
     };
 
     std::vector<int> g_system_order;
-    void free_function_system(game &) { g_system_order.push_back(2); }
+    void free_function_system(game &)
+    {
+        g_system_order.push_back(2);
+    }
     auto push_order(int value)
     {
         return [value](game &) { g_system_order.push_back(value); };
@@ -77,7 +86,10 @@ namespace
         buf.set_parent(child, parent);
     }
 
-    std::size_t count_scene_entities(game &g, scene_id id) { return g.scene_entities(id).size(); }
+    std::size_t count_scene_entities(game &g, scene_id id)
+    {
+        return g.scene_entities(id).size();
+    }
 
     std::size_t count_active_scene_entities(game &g, scene_id id)
     {
@@ -261,7 +273,7 @@ TEST_F(GameTests, UnloadDestroysParentedSceneEntities)
     g->entities().set_parent(entities_a[1], entities_a[0]);
 
     // A parented child gets destroyed via its parent's cascade before unload_scene()'s own
-    // loop reaches it - the count must still land on 0, not crash on the already-dead handle.
+    // loop reaches it. The count must still land on 0, not crash on the already-dead handle.
     g->unload_scene(scene_a);
 
     EXPECT_EQ(count_scene_entities(*g, scene_a), 0u);
@@ -653,7 +665,10 @@ TEST_F(GameTests, SceneEntitiesUnregisteredSceneIsGuarded)
     EXPECT_DEATH((void)g->scene_entities(scene_a), "game::scene_entities\\(\\): scene is not registered");
 }
 #else
-TEST_F(GameTests, SceneEntitiesUnregisteredSceneReturnsEmpty) { EXPECT_TRUE(g->scene_entities(scene_a).empty()); }
+TEST_F(GameTests, SceneEntitiesUnregisteredSceneReturnsEmpty)
+{
+    EXPECT_TRUE(g->scene_entities(scene_a).empty());
+}
 #endif
 
 TEST_F(GameTests, RepeatedLoadOrActivateGuarded)

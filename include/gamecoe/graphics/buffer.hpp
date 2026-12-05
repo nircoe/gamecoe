@@ -42,8 +42,14 @@ namespace gamecoe
             [[nodiscard]] static std::expected<buffer, error> create_uniform_buffer(std::uint32_t binding_point);
         };
 
-        [[nodiscard]] inline std::expected<buffer, error> vertex_buffer() { return buffer::create_vertex_buffer(); }
-        [[nodiscard]] inline std::expected<buffer, error> index_buffer() { return buffer::create_index_buffer(); }
+        [[nodiscard]] inline std::expected<buffer, error> vertex_buffer()
+        {
+            return buffer::create_vertex_buffer();
+        }
+        [[nodiscard]] inline std::expected<buffer, error> index_buffer()
+        {
+            return buffer::create_index_buffer();
+        }
         [[nodiscard]] inline std::expected<buffer, error> uniform_buffer(std::uint32_t binding_point)
         {
             return buffer::create_uniform_buffer(binding_point);

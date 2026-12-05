@@ -7,7 +7,7 @@ AccessModifierOffset: -4
 PointerAlignment: Right
 SpaceBeforeParens: ControlStatements
 SpaceInEmptyBlock: true
-AllowShortFunctionsOnASingleLine: All
+AllowShortFunctionsOnASingleLine: Inline
 AllowShortIfStatementsOnASingleLine: WithoutElse
 BreakTemplateDeclarations: Yes
 NamespaceIndentation: All

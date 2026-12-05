@@ -104,17 +104,35 @@ namespace gamecoe
             m_index_buffer.reset();
         }
 
-        vertex_array::~vertex_array() { destroy(); }
+        vertex_array::~vertex_array()
+        {
+            destroy();
+        }
 
-        void vertex_array::bind() const { glBindVertexArray(m_id); }
+        void vertex_array::bind() const
+        {
+            glBindVertexArray(m_id);
+        }
 
-        void vertex_array::unbind() const { glBindVertexArray(0); }
+        void vertex_array::unbind() const
+        {
+            glBindVertexArray(0);
+        }
 
-        std::size_t vertex_array::vertex_count() const noexcept { return m_vertex_count; }
+        std::size_t vertex_array::vertex_count() const noexcept
+        {
+            return m_vertex_count;
+        }
 
-        std::size_t vertex_array::index_count() const noexcept { return m_index_count; }
+        std::size_t vertex_array::index_count() const noexcept
+        {
+            return m_index_count;
+        }
 
-        bool vertex_array::has_indices() const noexcept { return m_index_buffer.has_value(); }
+        bool vertex_array::has_indices() const noexcept
+        {
+            return m_index_buffer.has_value();
+        }
 
         std::expected<vertex_array, error> vertex_array::create([[maybe_unused]] const float *vertices,
                                                                 [[maybe_unused]] std::size_t vertex_count,

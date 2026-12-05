@@ -49,7 +49,10 @@ namespace gamecoe
                          verts[2].x, verts[2].y, verts[2].z, verts[3].x, verts[3].y, verts[3].z };
             }
 
-            [[nodiscard]] constexpr std::array<std::uint32_t, 6> indices() noexcept { return { 0, 1, 2, 2, 3, 0 }; }
+            [[nodiscard]] constexpr std::array<std::uint32_t, 6> indices() noexcept
+            {
+                return { 0, 1, 2, 2, 3, 0 };
+            }
         } // namespace rectangle
 
         namespace box

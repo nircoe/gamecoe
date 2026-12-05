@@ -13,8 +13,17 @@
     #include <glad/gl.h>
 #endif
 
-#include <gamecoe/utils/consts.hpp>
 #include <GLFW/glfw3.h>
+
+#if GAMECOE_USE_OPENGL
+    #if GAMECOE_PROFILE_CORE
+        #define GAMECOE_GRAPHICS_PROFILE GLFW_OPENGL_CORE_PROFILE
+    #elif GAMECOE_PROFILE_COMPAT
+        #define GAMECOE_GRAPHICS_PROFILE GLFW_OPENGL_COMPAT_PROFILE
+    #else
+        #define GAMECOE_GRAPHICS_PROFILE
+    #endif
+#endif
 
 namespace
 {
@@ -155,6 +164,9 @@ namespace gamecoe
         return !glfwWindowShouldClose(m_window);
     }
 
-    float window::aspect_ratio() const noexcept { return static_cast<float>(m_width) / static_cast<float>(m_height); }
+    float window::aspect_ratio() const noexcept
+    {
+        return static_cast<float>(m_width) / static_cast<float>(m_height);
+    }
 
 } // namespace gamecoe

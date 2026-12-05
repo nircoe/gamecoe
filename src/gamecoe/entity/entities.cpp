@@ -232,9 +232,15 @@ namespace gamecoe
         return std::find(m_frozen_scenes.begin(), m_frozen_scenes.end(), id) != m_frozen_scenes.end();
     }
 
-    bool entities::is_frozen(entity e) const { return in_frozen_scene(e, find_pool<components::scene_tag>()); }
+    bool entities::is_frozen(entity e) const
+    {
+        return in_frozen_scene(e, find_pool<components::scene_tag>());
+    }
 
-    bool entities::own_active(entity e) const { return m_self_active[e.id()] && !in_paused_scene(e); }
+    bool entities::own_active(entity e) const
+    {
+        return m_self_active[e.id()] && !in_paused_scene(e);
+    }
 
     bool entities::in_paused_scene(entity e) const
     {

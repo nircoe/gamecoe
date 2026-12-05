@@ -64,7 +64,10 @@ namespace gamecoe
         m_commands.shrink_to_fit();
     }
 
-    void command_buffer::clear() { cache_and_clear(m_commands.size()); }
+    void command_buffer::clear()
+    {
+        cache_and_clear(m_commands.size());
+    }
 
     void command_buffer::reserve_from_last_build()
     {

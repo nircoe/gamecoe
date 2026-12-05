@@ -9,15 +9,30 @@ namespace gamecoe
         return m_red == other.m_red && m_green == other.m_green && m_blue == other.m_blue && m_alpha == other.m_alpha;
     }
 
-    bool color::operator!=(const color &other) const noexcept { return !(*this == other); }
+    bool color::operator!=(const color &other) const noexcept
+    {
+        return !(*this == other);
+    }
 
-    std::uint8_t color::red() const noexcept { return m_red; }
+    std::uint8_t color::red() const noexcept
+    {
+        return m_red;
+    }
 
-    std::uint8_t color::green() const noexcept { return m_green; }
+    std::uint8_t color::green() const noexcept
+    {
+        return m_green;
+    }
 
-    std::uint8_t color::blue() const noexcept { return m_blue; }
+    std::uint8_t color::blue() const noexcept
+    {
+        return m_blue;
+    }
 
-    std::uint8_t color::alpha() const noexcept { return m_alpha; }
+    std::uint8_t color::alpha() const noexcept
+    {
+        return m_alpha;
+    }
 
     glm::vec4 color::normalized() const noexcept
     {

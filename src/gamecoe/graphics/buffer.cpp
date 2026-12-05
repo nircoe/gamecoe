@@ -47,7 +47,10 @@ namespace gamecoe
             m_target = 0;
         }
 
-        buffer::~buffer() { destroy(); }
+        buffer::~buffer()
+        {
+            destroy();
+        }
 
         std::expected<buffer, error> buffer::create([[maybe_unused]] std::uint32_t target,
                                                     [[maybe_unused]] std::uint32_t binding_point)
@@ -131,13 +134,25 @@ namespace gamecoe
 #endif
         }
 
-        std::uint32_t buffer::id() const noexcept { return m_id; }
+        std::uint32_t buffer::id() const noexcept
+        {
+            return m_id;
+        }
 
-        std::uint32_t buffer::target() const noexcept { return m_target; }
+        std::uint32_t buffer::target() const noexcept
+        {
+            return m_target;
+        }
 
-        std::expected<buffer, error> buffer::create_vertex_buffer() { return create(GL_ARRAY_BUFFER); }
+        std::expected<buffer, error> buffer::create_vertex_buffer()
+        {
+            return create(GL_ARRAY_BUFFER);
+        }
 
-        std::expected<buffer, error> buffer::create_index_buffer() { return create(GL_ELEMENT_ARRAY_BUFFER); }
+        std::expected<buffer, error> buffer::create_index_buffer()
+        {
+            return create(GL_ELEMENT_ARRAY_BUFFER);
+        }
 
         std::expected<buffer, error> buffer::create_uniform_buffer(std::uint32_t binding_point)
         {

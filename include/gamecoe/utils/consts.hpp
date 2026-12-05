@@ -4,17 +4,7 @@
 #include <cstdint>
 
 // macros
-#if GAMECOE_USE_OPENGL
-    #include <GLFW/glfw3.h>
-
-    #if GAMECOE_PROFILE_CORE
-        #define GAMECOE_GRAPHICS_PROFILE GLFW_OPENGL_CORE_PROFILE
-    #elif GAMECOE_PROFILE_COMPAT
-        #define GAMECOE_GRAPHICS_PROFILE GLFW_OPENGL_COMPAT_PROFILE
-    #else
-        #define GAMECOE_GRAPHICS_PROFILE
-    #endif
-#elif GAMECOE_USE_VULKAN // Not supported yet!
+#if GAMECOE_USE_VULKAN // Not supported yet!
     #define GAMECOE_VULKAN_API_VERSION                                                                                 \
         VK_MAKE_VERSION(GAMECOE_GRAPHICS_VERSION_MAJOR, GAMECOE_GRAPHICS_VERSION_MINOR, 0)
 #endif

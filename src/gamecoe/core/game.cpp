@@ -232,7 +232,10 @@ namespace gamecoe
         return m_entities;
     }
 
-    const gamecoe::window *game::window() const { return m_window.has_value() ? &(*m_window) : nullptr; }
+    const gamecoe::window *game::window() const
+    {
+        return m_window.has_value() ? &(*m_window) : nullptr;
+    }
 
     const color &game::background_color() const
     {

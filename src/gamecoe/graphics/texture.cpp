@@ -50,7 +50,10 @@ namespace gamecoe
 
         texture::texture(std::uint32_t id, std::int32_t dimension) : m_id(id), m_dimension(dimension) { }
 
-        texture::texture(texture &&other) noexcept : m_id(other.m_id), m_dimension(other.m_dimension) { other.reset(); }
+        texture::texture(texture &&other) noexcept : m_id(other.m_id), m_dimension(other.m_dimension)
+        {
+            other.reset();
+        }
 
         texture &texture::operator=(texture &&other) noexcept
         {
@@ -79,7 +82,10 @@ namespace gamecoe
             m_dimension = 0;
         }
 
-        texture::~texture() { destroy(); }
+        texture::~texture()
+        {
+            destroy();
+        }
 
         std::expected<texture, error> texture::create_2d([[maybe_unused]] const std::string &image,
                                                          [[maybe_unused]] bool flip_vertically,
@@ -189,9 +195,15 @@ namespace gamecoe
 #endif
         }
 
-        std::uint32_t texture::id() const noexcept { return m_id; }
+        std::uint32_t texture::id() const noexcept
+        {
+            return m_id;
+        }
 
-        std::int32_t texture::dimension() const noexcept { return m_dimension; }
+        std::int32_t texture::dimension() const noexcept
+        {
+            return m_dimension;
+        }
 
         std::expected<void, error> texture::set_parameters([[maybe_unused]] texture_wrap wrap_s,
                                                            [[maybe_unused]] texture_wrap wrap_t,
