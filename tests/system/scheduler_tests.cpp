@@ -224,6 +224,7 @@ TEST_F(SchedulerTests, AccessCycleFallsBackToRegistrationOrder)
 
 TEST_F(SchedulerTests, ForcingNeverBreaksAcyclicEdges)
 {
+    // `render` has the lowest index but waits on `a` through a plain edge, so forcing it would break that edge.
     constexpr std::uint32_t wt = 3;
     const std::vector<scheduler::node> nodes{ make_node("render", { wt, comp_y }),
                                               make_node("a", { comp_z }, { comp_y }),
@@ -237,6 +238,7 @@ TEST_F(SchedulerTests, ForcingNeverBreaksAcyclicEdges)
 
 TEST_F(SchedulerTests, ChainedCyclesForceTheUpstreamGroupFirst)
 {
+    // The c/d cycle waits on `a` through `w`, so a/b must be forced first even though `c` registered first.
     constexpr std::uint32_t x = 0, y = 1, w = 2, y2 = 3, z2 = 4;
     const std::vector<scheduler::node> nodes{ make_node("c", { w, y2 }, { z2 }), make_node("d", { z2 }, { y2 }),
                                               make_node("a", { x }, { y, w }), make_node("b", { y }, { x }) };
@@ -251,6 +253,7 @@ TEST_F(SchedulerTests, ForcingKeepsEdgesAmongRemainingGroupMembers)
 {
     // Test 1: ring registered out of edge order
     {
+        // Registration order would give a, c, b, but `b` writes z that `c` reads.
         const std::vector<scheduler::node> nodes{ make_node("a", { comp_x }, { comp_y }),
                                                   make_node("c", { comp_z }, { comp_x }),
                                                   make_node("b", { comp_y }, { comp_z }) };
@@ -277,6 +280,7 @@ TEST_F(SchedulerTests, ForcingKeepsEdgesAmongRemainingGroupMembers)
 
 TEST_F(SchedulerTests, CycleDiagnosticListsOnlyEdgesInsideTheCycle)
 {
+    // `a` also writes z for `c`, outside the cycle, so z must not show up in the diagnostic.
     const std::vector<scheduler::node> nodes{ make_node("a", { comp_x }, { comp_y, comp_z }),
                                               make_node("b", { comp_y }, { comp_x }), make_node("c", { comp_z }) };
     const scheduler::result result = scheduler::build_order(nodes);
@@ -288,6 +292,7 @@ TEST_F(SchedulerTests, CycleDiagnosticListsOnlyEdgesInsideTheCycle)
 
 TEST_F(SchedulerTests, PlacedSystemsDoNotLinkLaterCycles)
 {
+    // Once `a` is placed, paths through it must not pull `c` into the b/d cycle (c writes 3, a reads it).
     const std::vector<scheduler::node> nodes{ make_node("a", { 1, 3 }, { 0 }), make_node("b", { 1 }, { 0 }),
                                               make_node("c", { 0, 1 }, { 3 }), make_node("d", { 0 }, { 1, 2 }) };
     const scheduler::result result = scheduler::build_order(nodes);
@@ -504,6 +509,7 @@ TEST_F(SchedulerTests, HintAndDerivedEdgesCanStillCycle)
 
 TEST_F(SchedulerTests, AgreeingHintKeepsTheDerivedEdgeComponents)
 {
+    // The hint marks the existing a->b edge without replacing it, so component 0 still shows in the cycle diagnostic.
     const std::vector<scheduler::node> nodes{ make_node("a", { 2 }, { 0 }), make_node("b", { 0 }, { 1 }),
                                               make_node("c", { 1 }, { 2 }) };
     const std::vector<scheduler::hint> hints{ { "a", "b" } };
@@ -518,6 +524,7 @@ TEST_F(SchedulerTests, AgreeingHintKeepsTheDerivedEdgeComponents)
 
 TEST_F(SchedulerTests, HintOverDerivedPathIsReported)
 {
+    // No direct edge links A and C, only the path through B, and overriding that path still gets reported.
     const std::vector<scheduler::node> nodes{ make_node("A", {}, { comp_x }), make_node("B", { comp_x }, { comp_y }),
                                               make_node("C", { comp_y }) };
     const std::vector<scheduler::hint> hints{ { "C", "A" } };
@@ -532,6 +539,7 @@ TEST_F(SchedulerTests, HintOverDerivedPathIsReported)
 
 TEST_F(SchedulerTests, ForcingNeverBreaksAnAcceptedHint)
 {
+    // `a` has the lowest index in the cycle, but forcing it would break the accepted b-before-a hint.
     const std::vector<scheduler::node> nodes{ make_node("a", {}, { comp_x }), make_node("b", { comp_y }),
                                               make_node("c", { comp_x }, { comp_y }) };
     const std::vector<scheduler::hint> hints{ { "b", "a" } };
@@ -545,6 +553,7 @@ TEST_F(SchedulerTests, ForcingNeverBreaksAnAcceptedHint)
 
 TEST_F(SchedulerTests, ForcingIgnoresHintedPredecessorsAlreadyPlaced)
 {
+    // `p` is already placed, so its hint must not stop `a` from being forced.
     const std::vector<scheduler::node> nodes{ make_node("a", { comp_x }, { comp_y }),
                                               make_node("c", { comp_y }, { comp_x }), make_node("p") };
     const std::vector<scheduler::hint> hints{ { "p", "a" } };

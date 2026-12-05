@@ -1,4 +1,5 @@
 #include <testcoe.hpp>
+#include <cstddef>
 #include <iostream>
 #include <string>
 
@@ -82,7 +83,7 @@ int main(int argc, char **argv)
         else if (!ask_for_all && arg.substr(0, 7) == "--test=")
         {
             std::string full_test = arg.substr(7);
-            size_t dot_pos = full_test.find('.');
+            std::size_t dot_pos = full_test.find('.');
             if (dot_pos == std::string::npos)
             {
                 std::cerr << "Error: --test= requires SUITE.TEST" << std::endl;

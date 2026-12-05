@@ -1055,7 +1055,6 @@ TEST_F(GameTests, PrePlayFreezeIsGuarded)
     g->create_scene(scene_a, build_scene_a);
     g->load_scene(scene_a);
     g->activate_scene(scene_a);
-    ASSERT_EQ(g->status(scene_a), scene_status::unloaded);
 
 #ifndef NDEBUG
     EXPECT_DEATH(g->freeze_scene(scene_a), "scene is not active");
@@ -1064,6 +1063,14 @@ TEST_F(GameTests, PrePlayFreezeIsGuarded)
     g->freeze_scene(scene_a);
     EXPECT_FALSE(g->entities().is_scene_frozen(scene_a));
 #endif
+}
+
+TEST_F(GameTests, PrePlayBulkFreezeCallsAreNoOps)
+{
+    g->create_scene(scene_a, build_scene_a);
+    g->load_scene(scene_a);
+    g->activate_scene(scene_a);
+    ASSERT_EQ(g->status(scene_a), scene_status::unloaded);
 
     // No scene is active yet, so these are silent no-ops in both builds.
     g->freeze_all_except(scene_a);
@@ -1311,6 +1318,18 @@ TEST_F(GameMoveTests, MoveConstructorNoDoubleDestroy)
     EXPECT_EQ(moved.background_color(), colorcoe::red());
 }
 
+TEST_F(GameMoveTests, MovedFromGameHasNoWindow)
+{
+    test_utils::init_headless_gl();
+    auto result = game::create("GameMoveTests.MovedFromGameHasNoWindow");
+    SKIP_IF_NO_GAME(result);
+
+    game moved(std::move(*result));
+    game &source = *result;
+
+    EXPECT_EQ(source.window(), nullptr);
+}
+
 TEST_F(GameMoveTests, MovedFromGameGuardsAgainstUse)
 {
     test_utils::init_headless_gl();
@@ -1319,8 +1338,6 @@ TEST_F(GameMoveTests, MovedFromGameGuardsAgainstUse)
 
     game moved(std::move(*result));
     game &source = *result;
-
-    EXPECT_EQ(source.window(), nullptr);
 
 #ifndef NDEBUG
     EXPECT_DEATH(source.set_background_color(colorcoe::blue()), "called on a moved-from game");

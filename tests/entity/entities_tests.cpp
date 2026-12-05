@@ -282,17 +282,17 @@ TEST_F(EntitiesTests, ComponentOperations)
         // Invalid entity handle
         EXPECT_EQ(mgr.get_component<position>(invalid), nullptr);
     }
+}
 
-    // Test 4: add_component on an invalid entity is guarded
-    {
-        entity invalid = entity::invalid();
+TEST_F(EntitiesTests, AddComponentInvalidEntityIsGuarded)
+{
+    entity invalid = entity::invalid();
 
 #ifndef NDEBUG
-        EXPECT_DEATH(mgr.add_component<position>(invalid, position{ 1.0f, 2.0f, 3.0f }), "entity is not valid");
+    EXPECT_DEATH(mgr.add_component<position>(invalid, position{ 1.0f, 2.0f, 3.0f }), "entity is not valid");
 #else
-        EXPECT_EQ(mgr.add_component<position>(invalid, position{ 1.0f, 2.0f, 3.0f }), nullptr);
+    EXPECT_EQ(mgr.add_component<position>(invalid, position{ 1.0f, 2.0f, 3.0f }), nullptr);
 #endif
-    }
 }
 
 //==============================================================================
