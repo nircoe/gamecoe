@@ -17,7 +17,7 @@ int print_help()
     std::cout << "  PathsTests               - Executable path resolution tests" << std::endl;
     std::cout << "  WindowTests              - Window class tests" << std::endl;
     std::cout << "  GameTests                - Game class tests" << std::endl;
-    std::cout << "  GameMoveTests            - Game move constructor test" << std::endl;
+    std::cout << "  GameMoveTests            - Game move tests" << std::endl;
     std::cout << "  GraphicsBufferTests      - Graphics buffer class tests" << std::endl;
     std::cout << "  VertexArrayTests         - Vertex array class tests" << std::endl;
     std::cout << "  ShaderTests              - Shader class tests" << std::endl;
@@ -39,7 +39,7 @@ int print_help()
     std::cout << std::endl;
     std::cout << "Example usage:" << std::endl;
     std::cout << "  ./gamecoe_tests --suite=EntityTests" << std::endl;
-    std::cout << "  ./gamecoe_tests --test=EntityTests.CreateValidEntity" << std::endl;
+    std::cout << "  ./gamecoe_tests --test=EntityTests.CreationAndValidity" << std::endl;
     return 0;
 }
 

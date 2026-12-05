@@ -21,40 +21,39 @@ class GraphicsBufferTests : public GLContextTest
 //                        Creation
 //==============================================================================
 
-TEST_F(GraphicsBufferTests, CreateVertexBuffer)
+TEST_F(GraphicsBufferTests, Creation)
 {
     SKIP_IF_NO_GL();
 
-    auto result = buffer::create_vertex_buffer();
-    ASSERT_TRUE(result.has_value());
+    // Test 1: create vertex buffer
+    {
+        auto result = buffer::create_vertex_buffer();
+        ASSERT_TRUE(result.has_value());
 
-    EXPECT_NE(result->id(), 0u);
-    EXPECT_EQ(result->target(), static_cast<std::uint32_t>(GL_ARRAY_BUFFER));
-}
+        EXPECT_NE(result->id(), 0u);
+        EXPECT_EQ(result->target(), static_cast<std::uint32_t>(GL_ARRAY_BUFFER));
+    }
 
-TEST_F(GraphicsBufferTests, CreateIndexBuffer)
-{
-    SKIP_IF_NO_GL();
+    // Test 2: create index buffer
+    {
+        auto result = buffer::create_index_buffer();
+        ASSERT_TRUE(result.has_value());
 
-    auto result = buffer::create_index_buffer();
-    ASSERT_TRUE(result.has_value());
-
-    EXPECT_NE(result->id(), 0u);
-    EXPECT_EQ(result->target(), static_cast<std::uint32_t>(GL_ELEMENT_ARRAY_BUFFER));
-}
+        EXPECT_NE(result->id(), 0u);
+        EXPECT_EQ(result->target(), static_cast<std::uint32_t>(GL_ELEMENT_ARRAY_BUFFER));
+    }
 
 #if GAMECOE_HAS_UBO
-TEST_F(GraphicsBufferTests, CreateUniformBuffer)
-{
-    SKIP_IF_NO_GL();
+    // Test 3: create uniform buffer
+    {
+        auto result = buffer::create_uniform_buffer(0);
+        ASSERT_TRUE(result.has_value());
 
-    auto result = buffer::create_uniform_buffer(0);
-    ASSERT_TRUE(result.has_value());
-
-    EXPECT_NE(result->id(), 0u);
-    EXPECT_EQ(result->target(), static_cast<std::uint32_t>(GL_UNIFORM_BUFFER));
-}
+        EXPECT_NE(result->id(), 0u);
+        EXPECT_EQ(result->target(), static_cast<std::uint32_t>(GL_UNIFORM_BUFFER));
+    }
 #endif
+}
 
 //==============================================================================
 //                        Data Upload

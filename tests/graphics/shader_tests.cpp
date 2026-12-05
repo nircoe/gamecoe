@@ -61,67 +61,64 @@ class ShaderTests : public GLContextTest
 //                        Creation
 //==============================================================================
 
-TEST_F(ShaderTests, CreateSuccess)
+TEST_F(ShaderTests, Creation)
 {
     SKIP_IF_NO_GL();
 
-    auto vertex_path = write_temp_shader("shader_tests_valid.vert", valid_vertex_source);
-    auto fragment_path = write_temp_shader("shader_tests_valid.frag", valid_fragment_source);
+    // Test 1: create succeeds
+    {
+        auto vertex_path = write_temp_shader("shader_tests_valid.vert", valid_vertex_source);
+        auto fragment_path = write_temp_shader("shader_tests_valid.frag", valid_fragment_source);
 
-    auto result = shader::create(vertex_path.string(), fragment_path.string());
-    ASSERT_TRUE(result.has_value());
-    EXPECT_NE(result->id(), 0u);
+        auto result = shader::create(vertex_path.string(), fragment_path.string());
+        ASSERT_TRUE(result.has_value());
+        EXPECT_NE(result->id(), 0u);
 
-    std::filesystem::remove(vertex_path);
-    std::filesystem::remove(fragment_path);
-}
+        std::filesystem::remove(vertex_path);
+        std::filesystem::remove(fragment_path);
+    }
 
-TEST_F(ShaderTests, CreateMissingFileFails)
-{
-    SKIP_IF_NO_GL();
+    // Test 2: create with a missing file fails
+    {
+        auto result = shader::create("/nonexistent/path/shader_tests_missing.vert",
+                                     "/nonexistent/path/shader_tests_missing.frag");
+        ASSERT_FALSE(result.has_value());
+        EXPECT_EQ(result.error().code, error_code::file_read_failure);
+    }
 
-    auto result =
-        shader::create("/nonexistent/path/shader_tests_missing.vert", "/nonexistent/path/shader_tests_missing.frag");
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error().code, error_code::file_read_failure);
-}
+    // Test 3: create with a version statement fails
+    {
+        std::string vertex_with_version = "#version 460 core\n" + valid_vertex_source;
 
-TEST_F(ShaderTests, CreateWithVersionStatementFails)
-{
-    SKIP_IF_NO_GL();
+        auto vertex_path = write_temp_shader("shader_tests_version.vert", vertex_with_version);
+        auto fragment_path = write_temp_shader("shader_tests_version.frag", valid_fragment_source);
 
-    std::string vertex_with_version = "#version 460 core\n" + valid_vertex_source;
+        auto result = shader::create(vertex_path.string(), fragment_path.string());
+        ASSERT_FALSE(result.has_value());
+        EXPECT_EQ(result.error().code, error_code::invalid_argument);
 
-    auto vertex_path = write_temp_shader("shader_tests_version.vert", vertex_with_version);
-    auto fragment_path = write_temp_shader("shader_tests_version.frag", valid_fragment_source);
+        std::filesystem::remove(vertex_path);
+        std::filesystem::remove(fragment_path);
+    }
 
-    auto result = shader::create(vertex_path.string(), fragment_path.string());
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error().code, error_code::invalid_argument);
+    // Test 4: create with a syntax error fails
+    {
+        const std::string broken_fragment_source = "out vec4 FragColor;\n"
+                                                   "void main()\n"
+                                                   "{\n"
+                                                   "    FragColor = vec4(1.0, 0.0, 0.0, 1.0)\n" // missing semicolon
+                                                   "}\n";
 
-    std::filesystem::remove(vertex_path);
-    std::filesystem::remove(fragment_path);
-}
+        auto vertex_path = write_temp_shader("shader_tests_broken.vert", valid_vertex_source);
+        auto fragment_path = write_temp_shader("shader_tests_broken.frag", broken_fragment_source);
 
-TEST_F(ShaderTests, CreateWithSyntaxErrorFails)
-{
-    SKIP_IF_NO_GL();
+        auto result = shader::create(vertex_path.string(), fragment_path.string());
+        ASSERT_FALSE(result.has_value());
+        EXPECT_EQ(result.error().code, error_code::shader_compilation_failure);
 
-    const std::string broken_fragment_source = "out vec4 FragColor;\n"
-                                               "void main()\n"
-                                               "{\n"
-                                               "    FragColor = vec4(1.0, 0.0, 0.0, 1.0)\n" // missing semicolon
-                                               "}\n";
-
-    auto vertex_path = write_temp_shader("shader_tests_broken.vert", valid_vertex_source);
-    auto fragment_path = write_temp_shader("shader_tests_broken.frag", broken_fragment_source);
-
-    auto result = shader::create(vertex_path.string(), fragment_path.string());
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error().code, error_code::shader_compilation_failure);
-
-    std::filesystem::remove(vertex_path);
-    std::filesystem::remove(fragment_path);
+        std::filesystem::remove(vertex_path);
+        std::filesystem::remove(fragment_path);
+    }
 }
 
 //==============================================================================
