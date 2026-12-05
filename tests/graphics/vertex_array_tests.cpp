@@ -1,6 +1,9 @@
-#include <gtest/gtest.h>
-#include <support/gl_context.hpp>
 #include <gamecoe/graphics/vertex_array.hpp>
+#include <support/gl_context.hpp>
+#include <gtest/gtest.h>
+#include <cstddef>
+#include <cstdint>
+#include <utility>
 
 using namespace gamecoe;
 using namespace gamecoe::graphics;
@@ -23,44 +26,36 @@ protected:
 //                        Creation
 //==============================================================================
 
-TEST_F(VertexArrayTests, CreateWithoutIndices)
+TEST_F(VertexArrayTests, Creation)
 {
     SKIP_IF_NO_GL();
 
-    float vertices[] = {
-        0.0f, 0.5f, 0.0f,
-        -0.5f, -0.5f, 0.0f,
-        0.5f, -0.5f, 0.0f
-    };
-    std::size_t vertex_count = 3;
+    // Test 1: create without indices
+    {
+        float vertices[] = { 0.0f, 0.5f, 0.0f, -0.5f, -0.5f, 0.0f, 0.5f, -0.5f, 0.0f };
+        std::size_t vertex_count = 3;
 
-    auto result = vertex_array::create(vertices, vertex_count, 3);
-    ASSERT_TRUE(result.has_value());
+        auto result = vertex_array::create(vertices, vertex_count, 3);
+        ASSERT_TRUE(result.has_value());
 
-    EXPECT_FALSE(result->has_indices());
-    EXPECT_EQ(result->vertex_count(), vertex_count);
-}
+        EXPECT_FALSE(result->has_indices());
+        EXPECT_EQ(result->vertex_count(), vertex_count);
+    }
 
-TEST_F(VertexArrayTests, CreateWithIndices)
-{
-    SKIP_IF_NO_GL();
+    // Test 2: create with indices
+    {
+        float vertices[] = { -0.5f, -0.5f, 0.0f, 0.5f, -0.5f, 0.0f, 0.5f, 0.5f, 0.0f, -0.5f, 0.5f, 0.0f };
+        std::uint32_t indices[] = { 0, 1, 2, 2, 3, 0 };
+        std::size_t vertex_count = 4;
+        std::size_t index_count = 6;
 
-    float vertices[] = {
-        -0.5f, -0.5f, 0.0f,
-         0.5f, -0.5f, 0.0f,
-         0.5f,  0.5f, 0.0f,
-        -0.5f,  0.5f, 0.0f
-    };
-    std::uint32_t indices[] = { 0, 1, 2, 2, 3, 0 };
-    std::size_t vertex_count = 4;
-    std::size_t index_count = 6;
+        auto result = vertex_array::create(vertices, vertex_count, 3, indices, index_count);
+        ASSERT_TRUE(result.has_value());
 
-    auto result = vertex_array::create(vertices, vertex_count, 3, indices, index_count);
-    ASSERT_TRUE(result.has_value());
-
-    EXPECT_TRUE(result->has_indices());
-    EXPECT_EQ(result->vertex_count(), vertex_count);
-    EXPECT_EQ(result->index_count(), index_count);
+        EXPECT_TRUE(result->has_indices());
+        EXPECT_EQ(result->vertex_count(), vertex_count);
+        EXPECT_EQ(result->index_count(), index_count);
+    }
 }
 
 //==============================================================================
@@ -71,11 +66,7 @@ TEST_F(VertexArrayTests, MoveConstruction)
 {
     SKIP_IF_NO_GL();
 
-    float vertices[] = {
-        0.0f, 0.5f, 0.0f,
-        -0.5f, -0.5f, 0.0f,
-        0.5f, -0.5f, 0.0f
-    };
+    float vertices[] = { 0.0f, 0.5f, 0.0f, -0.5f, -0.5f, 0.0f, 0.5f, -0.5f, 0.0f };
     std::size_t vertex_count = 3;
 
     auto result = vertex_array::create(vertices, vertex_count, 3);
@@ -95,19 +86,10 @@ TEST_F(VertexArrayTests, MoveAssignmentNoDoubleDestroy)
 {
     SKIP_IF_NO_GL();
 
-    float vertices1[] = {
-        0.0f, 0.5f, 0.0f,
-        -0.5f, -0.5f, 0.0f,
-        0.5f, -0.5f, 0.0f
-    };
+    float vertices1[] = { 0.0f, 0.5f, 0.0f, -0.5f, -0.5f, 0.0f, 0.5f, -0.5f, 0.0f };
     std::size_t vertex_count1 = 3;
 
-    float vertices2[] = {
-        -0.5f, -0.5f, 0.0f,
-         0.5f, -0.5f, 0.0f,
-         0.5f,  0.5f, 0.0f,
-        -0.5f,  0.5f, 0.0f
-    };
+    float vertices2[] = { -0.5f, -0.5f, 0.0f, 0.5f, -0.5f, 0.0f, 0.5f, 0.5f, 0.0f, -0.5f, 0.5f, 0.0f };
     std::uint32_t indices2[] = { 0, 1, 2, 2, 3, 0 };
     std::size_t vertex_count2 = 4;
     std::size_t index_count2 = 6;
@@ -135,43 +117,40 @@ TEST_F(VertexArrayTests, MoveAssignmentNoDoubleDestroy)
 //                        Shape Cache
 //==============================================================================
 
-TEST_F(VertexArrayTests, ShapeCacheReturnsValidInstances)
+TEST_F(VertexArrayTests, ShapeCache)
 {
     SKIP_IF_NO_GL();
 
-    const vertex_array *triangle_va = vertex_array::triangle();
-    const vertex_array *rectangle_va = vertex_array::rectangle();
-    const vertex_array *box_va = vertex_array::box();
+    // Test 1: shape cache returns valid instances
+    {
+        const vertex_array *triangle_va = vertex_array::triangle();
+        const vertex_array *rectangle_va = vertex_array::rectangle();
+        const vertex_array *box_va = vertex_array::box();
 
-    EXPECT_NE(triangle_va, nullptr);
-    EXPECT_NE(rectangle_va, nullptr);
-    EXPECT_NE(box_va, nullptr);
-}
+        EXPECT_NE(triangle_va, nullptr);
+        EXPECT_NE(rectangle_va, nullptr);
+        EXPECT_NE(box_va, nullptr);
+    }
 
-TEST_F(VertexArrayTests, ShapeCacheReturnsSamePointer)
-{
-    SKIP_IF_NO_GL();
+    // Test 2: shape cache returns the same pointer
+    {
+        const vertex_array *first = vertex_array::triangle();
+        const vertex_array *second = vertex_array::triangle();
 
-    const vertex_array *first = vertex_array::triangle();
-    const vertex_array *second = vertex_array::triangle();
+        EXPECT_EQ(first, second);
+    }
 
-    EXPECT_EQ(first, second);
-}
+    // Test 3: destroy_shape_vertex_arrays() rebuilds a fresh instance
+    {
+        const vertex_array *before = vertex_array::triangle();
+        ASSERT_NE(before, nullptr);
 
-TEST_F(VertexArrayTests, DestroyShapeVertexArraysRebuildsFreshInstance)
-{
-    SKIP_IF_NO_GL();
+        // Regression guard: destroy_shape_vertex_arrays() must null the shape cache pointers, so
+        // triangle() rebuilds instead of returning freed memory.
+        vertex_array::destroy_shape_vertex_arrays();
 
-    const vertex_array *before = vertex_array::triangle();
-    ASSERT_NE(before, nullptr);
-
-    // Regression guard: the shape cache pointers used to be function-local statics, left
-    // dangling by destroy_shape_vertex_arrays()'s separate tracking vector. They're now
-    // file-scope globals that get nulled on destroy, so triangle() rebuilds instead of
-    // returning freed memory.
-    vertex_array::destroy_shape_vertex_arrays();
-
-    const vertex_array *after = vertex_array::triangle();
-    ASSERT_NE(after, nullptr);
-    EXPECT_GT(after->vertex_count(), 0u);
+        const vertex_array *after = vertex_array::triangle();
+        ASSERT_NE(after, nullptr);
+        EXPECT_GT(after->vertex_count(), 0u);
+    }
 }

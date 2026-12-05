@@ -1,13 +1,14 @@
-#include <gtest/gtest.h>
+#include <gamecoe/component/parent_child.hpp>
+#include <gamecoe/component/scene_tag.hpp>
+#include <gamecoe/component/transform.hpp>
 #include <gamecoe/core/game.hpp>
 #include <gamecoe/entity/command_buffer.hpp>
 #include <gamecoe/entity/entities.hpp>
-#include <gamecoe/component/scene_tag.hpp>
-#include <gamecoe/component/transform.hpp>
-#include <gamecoe/component/parent_child.hpp>
 #include <support/scene_id.hpp>
 #include <support/test_utils.hpp>
+#include <gtest/gtest.h>
 #include <algorithm>
+#include <cstddef>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -16,42 +17,72 @@ using namespace gamecoe;
 
 namespace gamecoe
 {
-    void test_prepare_to_play(game& g) { g.prepare_to_play(); }
-    void test_run_systems(game& g)
+    void test_prepare_to_play(game &g)
+    {
+        g.prepare_to_play();
+    }
+    void test_run_systems(game &g)
     {
         if (!g.m_playing) g.prepare_to_play();
         g.run_systems();
     }
 } // namespace gamecoe
 
-#define SKIP_IF_NO_GAME(result) \
+#define SKIP_IF_NO_GAME(result)                                                                                        \
     SKIP_IF_NOT((result).has_value(), "game::create() failed - no display/GL context available")
 
 #define EXPECT_SCENE_UNREGISTERED_DEATH(call) EXPECT_DEATH(call, "scene is not registered")
 
 namespace
 {
-    constexpr scene_id scene_a = scene_id::TestScene1;
-    constexpr scene_id scene_b = scene_id::TestScene2;
-    constexpr scene_id scene_c = scene_id::TestScene3;
+    constexpr scene_id scene_a = scene_id::test_scene1;
+    constexpr scene_id scene_b = scene_id::test_scene2;
+    constexpr scene_id scene_c = scene_id::test_scene3;
 
-    void build_scene_a(command_buffer &buf) { buf.spawn(); buf.spawn(); buf.spawn(); }
-    void build_scene_b(command_buffer &buf) { buf.spawn(); }
-    void build_scene_c(command_buffer &buf) { buf.spawn(); buf.spawn(); }
+    void build_scene_a(command_buffer &buf)
+    {
+        buf.spawn();
+        buf.spawn();
+        buf.spawn();
+    }
+    void build_scene_b(command_buffer &buf)
+    {
+        buf.spawn();
+    }
+    void build_scene_c(command_buffer &buf)
+    {
+        buf.spawn();
+        buf.spawn();
+    }
 
-    struct marker { int value; };
-    struct world_transform_marker { int value; };
-    struct camera_matrices_marker { int value; };
+    struct marker
+    {
+        int value;
+    };
+    struct world_transform_marker
+    {
+        int value;
+    };
+    struct camera_matrices_marker
+    {
+        int value;
+    };
 
     std::vector<int> g_system_order;
-    void free_function_system(game&) { g_system_order.push_back(2); }
-    auto push_order(int value) { return [value](game &) { g_system_order.push_back(value); }; }
+    void free_function_system(game &)
+    {
+        g_system_order.push_back(2);
+    }
+    auto push_order(int value)
+    {
+        return [value](game &) { g_system_order.push_back(value); };
+    }
 
     void build_scene_hierarchy(command_buffer &buf)
     {
         command_buffer::placeholder parent = buf.spawn();
         command_buffer::placeholder child = buf.spawn();
-        buf.add<marker>(child, marker{5});
+        buf.add<marker>(child, marker{ 5 });
         buf.set_parent(child, parent);
     }
 
@@ -63,8 +94,10 @@ namespace
     std::size_t count_active_scene_entities(game &g, scene_id id)
     {
         std::size_t count = 0;
-        g.entities().for_each<components::scene_tag>(
-            [id, &count](entity, const components::scene_tag &tag) { if (tag.id == id) ++count; });
+        g.entities().for_each<components::scene_tag>([id, &count](entity, const components::scene_tag &tag)
+        {
+            if (tag.id == id) ++count;
+        });
         return count;
     }
 
@@ -81,6 +114,10 @@ namespace
     }
 } // namespace
 
+//==============================================================================
+//              GameTests - game class tests
+//==============================================================================
+
 class GameTests : public ::testing::Test
 {
 protected:
@@ -93,7 +130,20 @@ protected:
         SKIP_IF_NO_GAME(result);
         g.emplace(std::move(*result));
     }
+
+    void restart_game()
+    {
+        g.reset();
+        test_utils::init_headless_gl();
+        auto result = game::create(::testing::UnitTest::GetInstance()->current_test_info()->name());
+        ASSERT_TRUE(result.has_value());
+        g.emplace(std::move(*result));
+    }
 };
+
+//==============================================================================
+//                        Scene Lifecycle
+//==============================================================================
 
 TEST_F(GameTests, PrePlayCallsAreDeferredUntilPrepareToPlay)
 {
@@ -112,20 +162,6 @@ TEST_F(GameTests, PrePlayCallsAreDeferredUntilPrepareToPlay)
     test_prepare_to_play(*g);
     EXPECT_EQ(g->status(scene_a), scene_status::active);
     EXPECT_EQ(count_scene_entities(*g, scene_a), 3u);
-}
-
-TEST_F(GameTests, CreateSceneDuringPlayIsGuarded)
-{
-    test_prepare_to_play(*g);
-
-#ifndef NDEBUG
-    EXPECT_DEATH(g->create_scene(scene_a, build_scene_a), "cannot be created during game::play");
-#else
-    // Release: guard-return, the play-phase lock is what makes m_scenes storage-stable for the
-    // rest of play() - this is the actual mechanism the three original UAF sites relied on.
-    g->create_scene(scene_a, build_scene_a);
-    EXPECT_FALSE(g->has_scene(scene_a));
-#endif
 }
 
 TEST_F(GameTests, SceneLifecycleTransitions)
@@ -162,12 +198,11 @@ TEST_F(GameTests, LoadDefersFlushUntilActivate)
     EXPECT_EQ(g->entities().size(), 3u);
     EXPECT_EQ(count_scene_entities(*g, scene_a), 3u);
 
-    g->entities().for_each_all<components::scene_tag>(
-        [this](entity e, const components::scene_tag &tag)
-        {
-            EXPECT_EQ(tag.id, scene_a);
-            EXPECT_TRUE(g->entities().is_active(e));
-        });
+    g->entities().for_each_all<components::scene_tag>([this](entity e, const components::scene_tag &tag)
+    {
+        EXPECT_EQ(tag.id, scene_a);
+        EXPECT_TRUE(g->entities().is_active(e));
+    });
 }
 
 TEST_F(GameTests, DeactivateReactivateMovesPartitions)
@@ -214,6 +249,63 @@ TEST_F(GameTests, DeactivateReactivateSkipsIndividuallyDeactivated)
     EXPECT_EQ(count_active_scene_entities(*g, scene_a), 2u);
 }
 
+TEST_F(GameTests, ActivateSceneFlushesHierarchyAndNonTransformComponents)
+{
+    g->create_scene(scene_a, build_scene_hierarchy);
+    test_prepare_to_play(*g);
+    g->load_scene(scene_a);
+    g->activate_scene(scene_a);
+
+    std::vector<entity> entities_a = g->scene_entities(scene_a);
+    ASSERT_EQ(entities_a.size(), 2u);
+
+    entity real_parent = entity::invalid();
+    entity real_child = entity::invalid();
+    for (entity e : entities_a)
+        (g->entities().has_component<marker>(e) ? real_child : real_parent) = e;
+
+    ASSERT_NE(real_parent, entity::invalid());
+    ASSERT_NE(real_child, entity::invalid());
+    ASSERT_TRUE(g->entities().has_component<components::parent>(real_child));
+    EXPECT_EQ(g->entities().get_component<components::parent>(real_child)->handle, real_parent);
+    EXPECT_EQ(g->entities().get_component<marker>(real_child)->value, 5);
+    ASSERT_NE(g->entities().get_component<components::scene_tag>(real_parent), nullptr);
+    EXPECT_EQ(g->entities().get_component<components::scene_tag>(real_parent)->id, scene_a);
+    ASSERT_NE(g->entities().get_component<components::scene_tag>(real_child), nullptr);
+    EXPECT_EQ(g->entities().get_component<components::scene_tag>(real_child)->id, scene_a);
+
+    g->deactivate_scene(scene_a);
+    EXPECT_FALSE(g->entities().is_active(real_parent));
+    EXPECT_FALSE(g->entities().is_active(real_child));
+
+    g->activate_scene(scene_a);
+    EXPECT_TRUE(g->entities().is_active(real_parent));
+    EXPECT_TRUE(g->entities().is_active(real_child));
+}
+
+TEST_F(GameTests, MultipleActiveScenesShareOneRegistry)
+{
+    g->create_scene(scene_a, build_scene_a);
+    g->create_scene(scene_b, build_scene_b);
+    test_prepare_to_play(*g);
+    g->load_scene(scene_a);
+    g->activate_scene(scene_a);
+    g->load_scene(scene_b);
+    g->activate_scene(scene_b);
+
+    std::size_t transform_count = 0;
+    for ([[maybe_unused]] auto [e, t] : g->entities().extract<components::transform>())
+        ++transform_count;
+    EXPECT_EQ(transform_count, 4u);
+
+    ASSERT_EQ(g->scene_entities(scene_a).size(), 3u);
+    ASSERT_EQ(g->scene_entities(scene_b).size(), 1u);
+}
+
+//==============================================================================
+//                        Unload
+//==============================================================================
+
 TEST_F(GameTests, UnloadDestroysSceneEntities)
 {
     g->create_scene(scene_a, build_scene_a);
@@ -242,7 +334,7 @@ TEST_F(GameTests, UnloadDestroysParentedSceneEntities)
     g->entities().set_parent(entities_a[1], entities_a[0]);
 
     // A parented child gets destroyed via its parent's cascade before unload_scene()'s own
-    // loop reaches it - the count must still land on 3, not crash on the already-dead handle.
+    // loop reaches it. The count must still land on 0, not crash on the already-dead handle.
     g->unload_scene(scene_a);
 
     EXPECT_EQ(count_scene_entities(*g, scene_a), 0u);
@@ -291,40 +383,6 @@ TEST_F(GameTests, UnloadSparesEntitiesAdoptedIntoAnotherScene)
     EXPECT_EQ(count_scene_entities(*g, scene_b), 2u);
 }
 
-TEST_F(GameTests, ActivateSceneFlushesHierarchyAndNonTransformComponents)
-{
-    g->create_scene(scene_a, build_scene_hierarchy);
-    test_prepare_to_play(*g);
-    g->load_scene(scene_a);
-    g->activate_scene(scene_a);
-
-    std::vector<entity> entities_a = g->scene_entities(scene_a);
-    ASSERT_EQ(entities_a.size(), 2u);
-
-    entity real_parent = entity::invalid();
-    entity real_child = entity::invalid();
-    for (entity e : entities_a)
-        (g->entities().has_component<marker>(e) ? real_child : real_parent) = e;
-
-    ASSERT_NE(real_parent, entity::invalid());
-    ASSERT_NE(real_child, entity::invalid());
-    ASSERT_TRUE(g->entities().has_component<components::parent>(real_child));
-    EXPECT_EQ(g->entities().get_component<components::parent>(real_child)->handle, real_parent);
-    EXPECT_EQ(g->entities().get_component<marker>(real_child)->value, 5);
-    ASSERT_NE(g->entities().get_component<components::scene_tag>(real_parent), nullptr);
-    EXPECT_EQ(g->entities().get_component<components::scene_tag>(real_parent)->id, scene_a);
-    ASSERT_NE(g->entities().get_component<components::scene_tag>(real_child), nullptr);
-    EXPECT_EQ(g->entities().get_component<components::scene_tag>(real_child)->id, scene_a);
-
-    g->deactivate_scene(scene_a);
-    EXPECT_FALSE(g->entities().is_active(real_parent));
-    EXPECT_FALSE(g->entities().is_active(real_child));
-
-    g->activate_scene(scene_a);
-    EXPECT_TRUE(g->entities().is_active(real_parent));
-    EXPECT_TRUE(g->entities().is_active(real_child));
-}
-
 TEST_F(GameTests, UnloadThenReloadDoesNotDoubleQueue)
 {
     g->create_scene(scene_a, build_scene_a);
@@ -340,6 +398,10 @@ TEST_F(GameTests, UnloadThenReloadDoesNotDoubleQueue)
     EXPECT_EQ(count_scene_entities(*g, scene_a), 3u);
 }
 
+//==============================================================================
+//                        Entity Creation
+//==============================================================================
+
 TEST_F(GameTests, CreateEntityTagsScene)
 {
     g->create_scene(scene_a, build_scene_a);
@@ -350,7 +412,7 @@ TEST_F(GameTests, CreateEntityTagsScene)
     components::transform t;
     t.position = glm::vec3(1.0f, 2.0f, 3.0f);
 
-    entity e = g->create_entity(scene_a, t, marker{7});
+    entity e = g->create_entity(scene_a, t, marker{ 7 });
 
     ASSERT_TRUE(g->entities().valid(e));
     ASSERT_NE(g->entities().get_component<components::scene_tag>(e), nullptr);
@@ -367,47 +429,9 @@ TEST_F(GameTests, CreateEntityTagsScene)
     EXPECT_TRUE(g->entities().is_active(e));
 }
 
-TEST_F(GameTests, CreateEntityRequiresActiveScene)
-{
-#ifndef NDEBUG
-    g->create_scene(scene_a, build_scene_a);
-    g->create_scene(scene_b, build_scene_b);
-    test_prepare_to_play(*g);
-
-    EXPECT_DEATH(g->create_entity(static_cast<scene_id>(999)), "scene is not registered");
-
-    g->load_scene(scene_a);
-    EXPECT_DEATH(g->create_entity(scene_a), "scene is not active");
-
-    g->load_scene(scene_b);
-    g->activate_scene(scene_b);
-    g->deactivate_scene(scene_b);
-    EXPECT_DEATH(g->create_entity(scene_b), "scene is not active");
-#endif
-
-    // create_entity's Comps... pack rejects a transform passed through it (compile-time guard)
-    // Uncommenting the line below must fail to compile:
-    // g->create_entity(scene_a, components::transform{}, components::transform{});
-}
-
-TEST_F(GameTests, MultipleActiveScenesShareOneRegistry)
-{
-    g->create_scene(scene_a, build_scene_a);
-    g->create_scene(scene_b, build_scene_b);
-    test_prepare_to_play(*g);
-    g->load_scene(scene_a);
-    g->activate_scene(scene_a);
-    g->load_scene(scene_b);
-    g->activate_scene(scene_b);
-
-    std::size_t transform_count = 0;
-    for ([[maybe_unused]] auto [e, t] : g->entities().extract<components::transform>())
-        ++transform_count;
-    EXPECT_EQ(transform_count, 4u);
-
-    ASSERT_EQ(g->scene_entities(scene_a).size(), 3u);
-    ASSERT_EQ(g->scene_entities(scene_b).size(), 1u);
-}
+//==============================================================================
+//                        Cross-Scene Parenting
+//==============================================================================
 
 TEST_F(GameTests, SetParentAcrossScenesAdoptsIntoParentScene)
 {
@@ -515,198 +539,52 @@ TEST_F(GameTests, AdoptedIntoPausedSceneWaitsForResume)
     }
 }
 
-TEST_F(GameTests, HasSceneAndWindow)
+//==============================================================================
+//                        Accessors
+//==============================================================================
+
+TEST_F(GameTests, Accessors)
 {
-    EXPECT_FALSE(g->has_scene(scene_a));
-    g->create_scene(scene_a, build_scene_a);
-    EXPECT_TRUE(g->has_scene(scene_a));
-
-    EXPECT_NE(g->window(), nullptr);
-}
-
-TEST_F(GameTests, SceneLayerRoundTripAndClamp)
-{
-    g->create_scene(scene_a, build_scene_a, 5);
-    EXPECT_EQ(g->scene_layer(scene_a), 5);
-
-    g->set_scene_layer(scene_a, -10);
-    EXPECT_EQ(g->scene_layer(scene_a), -10);
-
-    // Out of std::int8_t range [-128, 127] - clamped rather than silently truncated.
-    g->set_scene_layer(scene_a, 500);
-    EXPECT_EQ(g->scene_layer(scene_a), 127);
-
-    g->create_scene(scene_b, build_scene_b, -500);
-    EXPECT_EQ(g->scene_layer(scene_b), -128);
-}
-
-TEST_F(GameTests, CreateSceneGuarded)
-{
-    // Test 1: create_scene with a null builder
+    // Test 1: has_scene() and window()
     {
-#ifndef NDEBUG
-        EXPECT_DEATH(g->create_scene(scene_b, nullptr), "scene builder is null");
-#else
-        // Release: guard-return means the scene was never registered.
-        g->create_scene(scene_b, nullptr);
-        EXPECT_EQ(g->status(scene_b), scene_status::unloaded);
-#endif
-    }
-
-    // Test 2: create_scene with a duplicate (already registered) scene id
-    {
+        EXPECT_FALSE(g->has_scene(scene_a));
         g->create_scene(scene_a, build_scene_a);
+        EXPECT_TRUE(g->has_scene(scene_a));
 
-#ifndef NDEBUG
-        EXPECT_DEATH(g->create_scene(scene_a, build_scene_b), "scene is already registered");
-#else
-        // Release: guard-return leaves the original registration untouched, second call is a no-op.
-        g->create_scene(scene_a, build_scene_b);
-        test_prepare_to_play(*g);
-        g->load_scene(scene_a);
-        g->activate_scene(scene_a);
-        EXPECT_EQ(count_scene_entities(*g, scene_a), 3u);
-#endif
+        EXPECT_NE(g->window(), nullptr);
     }
+
+    // Test 2: scene layer round trip and clamp
+    {
+        ASSERT_NO_FATAL_FAILURE(restart_game());
+
+        g->create_scene(scene_a, build_scene_a, 5);
+        EXPECT_EQ(g->scene_layer(scene_a), 5);
+
+        g->set_scene_layer(scene_a, -10);
+        EXPECT_EQ(g->scene_layer(scene_a), -10);
+
+        // Out of std::int8_t range [-128, 127] - clamped rather than silently truncated.
+        g->set_scene_layer(scene_a, 500);
+        EXPECT_EQ(g->scene_layer(scene_a), 127);
+
+        g->create_scene(scene_b, build_scene_b, -500);
+        EXPECT_EQ(g->scene_layer(scene_b), -128);
+    }
+
+#ifdef NDEBUG
+    // Test 3: scene_entities() on an unregistered scene returns empty
+    {
+        ASSERT_NO_FATAL_FAILURE(restart_game());
+
+        EXPECT_TRUE(g->scene_entities(scene_a).empty());
+    }
+#endif
 }
 
-TEST_F(GameTests, UnregisteredSceneGuarded)
-{
-    // Test 1: load_scene on an unregistered scene
-    {
-#ifndef NDEBUG
-        EXPECT_SCENE_UNREGISTERED_DEATH(g->load_scene(scene_a));
-#else
-        // Release: guard-return, no entities flushed for an unregistered scene.
-        g->load_scene(scene_a);
-        EXPECT_EQ(g->status(scene_a), scene_status::unloaded);
-        EXPECT_EQ(g->entities().size(), 0u);
-#endif
-    }
-
-    // Test 2: activate_scene on an unregistered scene
-    {
-#ifndef NDEBUG
-        EXPECT_SCENE_UNREGISTERED_DEATH(g->activate_scene(scene_a));
-#else
-        // Release: guard-return, no insertion into m_active_scenes for an unregistered scene.
-        g->activate_scene(scene_a);
-        EXPECT_EQ(g->status(scene_a), scene_status::unloaded);
-#endif
-    }
-
-    // Test 3: deactivate_scene on an unregistered scene
-    {
-#ifndef NDEBUG
-        EXPECT_SCENE_UNREGISTERED_DEATH(g->deactivate_scene(scene_a));
-#else
-        // Release: guard-return, no-op for an unregistered scene.
-        g->deactivate_scene(scene_a);
-        EXPECT_EQ(g->status(scene_a), scene_status::unloaded);
-#endif
-    }
-
-    // Test 4: unload_scene on an unregistered scene
-    {
-#ifndef NDEBUG
-        EXPECT_SCENE_UNREGISTERED_DEATH(g->unload_scene(scene_a));
-#else
-        // Release: guard-return, no-op for an unregistered scene.
-        g->unload_scene(scene_a);
-        EXPECT_EQ(g->status(scene_a), scene_status::unloaded);
-#endif
-    }
-
-    // Test 5: status on an unregistered scene id
-    {
-#ifndef NDEBUG
-        EXPECT_SCENE_UNREGISTERED_DEATH(g->status(scene_a));
-#else
-        // Release: guard-return, unregistered id is a well-defined unloaded rather than UB.
-        EXPECT_EQ(g->status(scene_a), scene_status::unloaded);
-#endif
-    }
-}
-
-#ifndef NDEBUG
-TEST_F(GameTests, SceneEntitiesUnregisteredSceneIsGuarded)
-{
-    EXPECT_DEATH(g->scene_entities(scene_a), "game::scene_entities\\(\\): scene is not registered");
-}
-#else
-TEST_F(GameTests, SceneEntitiesUnregisteredSceneReturnsEmpty)
-{
-    EXPECT_TRUE(g->scene_entities(scene_a).empty());
-}
-#endif
-
-TEST_F(GameTests, RepeatedLoadOrActivateGuarded)
-{
-    g->create_scene(scene_a, build_scene_a);
-    g->create_scene(scene_b, build_scene_b);
-    test_prepare_to_play(*g);
-
-    // Test 1: load_scene called again while already loaded
-    {
-        g->load_scene(scene_a);
-
-#ifndef NDEBUG
-        EXPECT_DEATH(g->load_scene(scene_a), "scene is not unloaded");
-#else
-        // Release: guard-return, second load doesn't double-flush the pending command_buffer.
-        g->load_scene(scene_a);
-        g->activate_scene(scene_a);
-        EXPECT_EQ(count_scene_entities(*g, scene_a), 3u);
-#endif
-    }
-
-    // Test 2: activate_scene called again while already active
-    {
-        g->load_scene(scene_b);
-        g->activate_scene(scene_b);
-
-#ifndef NDEBUG
-        EXPECT_DEATH(g->activate_scene(scene_b), "scene is not loaded or inactive");
-#else
-        // Release: guard-return, second activate doesn't duplicate the m_active_scenes entry.
-        g->activate_scene(scene_b);
-        EXPECT_EQ(g->status(scene_b), scene_status::active);
-#endif
-    }
-}
-
-TEST_F(GameTests, InvalidDeactivateOrUnloadGuarded)
-{
-    g->create_scene(scene_a, build_scene_a);
-    g->create_scene(scene_b, build_scene_b);
-    test_prepare_to_play(*g);
-
-    // Test 1: deactivate_scene on a scene that's only loaded, not active
-    {
-        g->load_scene(scene_a);
-
-#ifndef NDEBUG
-        EXPECT_DEATH(g->deactivate_scene(scene_a), "scene is not active");
-#else
-        // Release: guard-return, scene stays loaded, nothing to deactivate since it was never flushed.
-        g->deactivate_scene(scene_a);
-        EXPECT_EQ(g->status(scene_a), scene_status::loaded);
-        EXPECT_EQ(g->entities().size(), 0u);
-#endif
-    }
-
-    // Test 2: unload_scene on an already-unloaded scene
-    {
-#ifndef NDEBUG
-        EXPECT_DEATH(g->unload_scene(scene_b), "scene is already unloaded");
-#else
-        // Release: guard-return, no-op on an already-unloaded scene.
-        g->unload_scene(scene_b);
-        EXPECT_EQ(g->status(scene_b), scene_status::unloaded);
-        EXPECT_EQ(g->entities().size(), 0u);
-#endif
-    }
-}
+//==============================================================================
+//                        Freeze
+//==============================================================================
 
 TEST_F(GameTests, FreezeSceneBasics)
 {
@@ -722,7 +600,6 @@ TEST_F(GameTests, FreezeSceneBasics)
         for (entity e : entities_a)
             EXPECT_TRUE(g->entities().is_active(e));
         EXPECT_EQ(count_active_scene_entities(*g, scene_a), 0u);
-        EXPECT_EQ(count_scene_entities(*g, scene_a), 3u);
         EXPECT_EQ(count_scene_entities(*g, scene_a), 3u);
         EXPECT_EQ(count_active_scene_entities(*g, scene_b), 1u);
     }
@@ -762,16 +639,16 @@ TEST_F(GameTests, FreezeScenesListOverloads)
 {
     setup_two_scenes(*g);
 
-    g->freeze_scenes({scene_a, scene_b});
+    g->freeze_scenes({ scene_a, scene_b });
     EXPECT_TRUE(g->is_scene_frozen(scene_a));
     EXPECT_TRUE(g->is_scene_frozen(scene_b));
 
-    g->unfreeze_scenes({scene_a});
+    g->unfreeze_scenes({ scene_a });
     EXPECT_FALSE(g->is_scene_frozen(scene_a));
     EXPECT_TRUE(g->is_scene_frozen(scene_b));
 
     // The repeated id is the already-frozen no-op.
-    g->freeze_scenes({scene_a, scene_a});
+    g->freeze_scenes({ scene_a, scene_a });
     EXPECT_TRUE(g->is_scene_frozen(scene_a));
 
     g->freeze_scenes({});
@@ -779,7 +656,7 @@ TEST_F(GameTests, FreezeScenesListOverloads)
     EXPECT_TRUE(g->is_scene_frozen(scene_a));
     EXPECT_TRUE(g->is_scene_frozen(scene_b));
 
-    g->unfreeze_scenes({scene_a, scene_b});
+    g->unfreeze_scenes({ scene_a, scene_b });
     EXPECT_FALSE(g->is_scene_frozen(scene_a));
     EXPECT_FALSE(g->is_scene_frozen(scene_b));
 }
@@ -812,7 +689,7 @@ TEST_F(GameTests, FreezeAllExceptSnapshot)
 
     // Test 3: the list overload keeps every listed scene, and a kept frozen scene stays frozen
     {
-        g->freeze_all_except({scene_a, scene_b});
+        g->freeze_all_except({ scene_a, scene_b });
         EXPECT_FALSE(g->is_scene_frozen(scene_a));
         EXPECT_TRUE(g->is_scene_frozen(scene_b));
         EXPECT_TRUE(g->is_scene_frozen(scene_c));
@@ -840,7 +717,7 @@ TEST_F(GameTests, UnfreezeAll)
 
     // Test 1: clears every frozen scene
     {
-        g->freeze_scenes({scene_a, scene_b});
+        g->freeze_scenes({ scene_a, scene_b });
         g->unfreeze_all();
         EXPECT_FALSE(g->is_scene_frozen(scene_a));
         EXPECT_FALSE(g->is_scene_frozen(scene_b));
@@ -927,6 +804,350 @@ TEST_F(GameTests, DeactivateAndUnloadClearFreeze)
     }
 }
 
+TEST_F(GameTests, PrePlayBulkFreezeCallsAreNoOps)
+{
+    g->create_scene(scene_a, build_scene_a);
+    g->load_scene(scene_a);
+    g->activate_scene(scene_a);
+    ASSERT_EQ(g->status(scene_a), scene_status::unloaded);
+
+    // No scene is active yet, so these are silent no-ops in both builds.
+    g->freeze_all_except(scene_a);
+    g->unfreeze_all();
+    g->freeze_scenes({});
+
+    test_prepare_to_play(*g);
+    EXPECT_EQ(g->status(scene_a), scene_status::active);
+    EXPECT_FALSE(g->is_scene_frozen(scene_a));
+    EXPECT_EQ(count_active_scene_entities(*g, scene_a), 3u);
+}
+
+TEST_F(GameTests, FreezeCoexistsWithOtherSceneApis)
+{
+    auto [P, C] = setup_two_scenes(*g);
+
+    // Test 1: changing the layer of a frozen scene keeps it frozen and active
+    {
+        g->freeze_scene(scene_a);
+        g->set_scene_layer(scene_a, 5);
+        EXPECT_EQ(g->scene_layer(scene_a), 5);
+        EXPECT_TRUE(g->is_scene_frozen(scene_a));
+        EXPECT_EQ(g->status(scene_a), scene_status::active);
+    }
+
+    // Test 2: an entity adopted into a frozen scene is frozen, and visible again once adopted out
+    {
+        g->entities().set_parent(C, P);
+        ASSERT_NE(g->entities().get_component<components::scene_tag>(C), nullptr);
+        EXPECT_EQ(g->entities().get_component<components::scene_tag>(C)->id, scene_a);
+        EXPECT_TRUE(g->entities().is_active(C));
+        EXPECT_EQ(count_active_scene_entities(*g, scene_a), 0u);
+        EXPECT_EQ(count_scene_entities(*g, scene_a), 4u);
+
+        entity new_parent = g->create_entity(scene_b);
+        g->entities().set_parent(C, new_parent);
+        EXPECT_EQ(g->entities().get_component<components::scene_tag>(C)->id, scene_b);
+        EXPECT_EQ(count_active_scene_entities(*g, scene_a), 0u);
+        EXPECT_EQ(count_scene_entities(*g, scene_a), 3u);
+        EXPECT_EQ(count_active_scene_entities(*g, scene_b), 2u);
+    }
+
+    // Test 3: unloading another scene leaves the freeze alone
+    {
+        g->unload_scene(scene_b);
+        EXPECT_TRUE(g->is_scene_frozen(scene_a));
+    }
+}
+
+//==============================================================================
+//                        Systems
+//==============================================================================
+
+TEST_F(GameTests, SystemsRunOrder)
+{
+    // Test 1: registered systems run in registration order
+    {
+        g_system_order.clear();
+
+        g->register_system("first", push_order(1));
+        g->register_system("second", free_function_system);
+        g->register_system<const components::transform, marker>("third", push_order(3));
+
+        EXPECT_TRUE(g_system_order.empty());
+
+        test_run_systems(*g);
+        EXPECT_EQ(g_system_order, (std::vector<int>{ 1, 2, 3 }));
+
+        test_run_systems(*g);
+        EXPECT_EQ(g_system_order, (std::vector<int>{ 1, 2, 3, 1, 2, 3 }));
+    }
+
+    // Test 2: systems run in scheduled order
+    {
+        ASSERT_NO_FATAL_FAILURE(restart_game());
+
+        g_system_order.clear();
+
+        g->register_system<const world_transform_marker, const camera_matrices_marker>("render_system", push_order(3));
+        g->register_system<const world_transform_marker, camera_matrices_marker>("camera_system", push_order(2));
+        g->register_system<world_transform_marker>("transform_system", push_order(1));
+
+        test_run_systems(*g);
+        EXPECT_EQ(g_system_order, (std::vector<int>{ 1, 2, 3 }));
+
+        test_run_systems(*g);
+        EXPECT_EQ(g_system_order, (std::vector<int>{ 1, 2, 3, 1, 2, 3 }));
+    }
+
+    // Test 3: run_before() overrides the derived order
+    {
+        ASSERT_NO_FATAL_FAILURE(restart_game());
+
+        g_system_order.clear();
+
+        g->register_system<marker>("w", push_order(1));
+        g->register_system<const marker>("r", push_order(2));
+        g->run_before("r", "w");
+
+        test_run_systems(*g);
+        EXPECT_EQ(g_system_order, (std::vector<int>{ 2, 1 }));
+    }
+
+    // Test 4: run_before() resolves forward references
+    {
+        ASSERT_NO_FATAL_FAILURE(restart_game());
+
+        g_system_order.clear();
+
+        g->run_before("late", "early");
+        g->register_system("early", push_order(1));
+        g->register_system("late", push_order(2));
+
+        test_run_systems(*g);
+        EXPECT_EQ(g_system_order, (std::vector<int>{ 2, 1 }));
+    }
+
+    // Test 5: bad run_before() hints are skipped
+    {
+        ASSERT_NO_FATAL_FAILURE(restart_game());
+
+        g_system_order.clear();
+
+        g->register_system("a", push_order(1));
+        g->register_system("b", push_order(2));
+        g->run_before("ghost", "a");
+        g->run_before("a", "a");
+        g->run_before("b", "a");
+        g->run_before("a", "b");
+
+        test_run_systems(*g);
+        EXPECT_EQ(g_system_order, (std::vector<int>{ 2, 1 }));
+    }
+}
+
+//==============================================================================
+//                        Guarded
+//==============================================================================
+
+TEST_F(GameTests, CreateSceneDuringPlayIsGuarded)
+{
+    test_prepare_to_play(*g);
+
+#ifndef NDEBUG
+    EXPECT_DEATH(g->create_scene(scene_a, build_scene_a), "cannot be created during game::play");
+#else
+    // Release: guard-return. The play-phase lock keeps m_scenes storage-stable for the rest of play().
+    g->create_scene(scene_a, build_scene_a);
+    EXPECT_FALSE(g->has_scene(scene_a));
+#endif
+}
+
+TEST_F(GameTests, CreateSceneGuarded)
+{
+    // Test 1: create_scene with a null builder
+    {
+#ifndef NDEBUG
+        EXPECT_DEATH(g->create_scene(scene_b, nullptr), "scene builder is null");
+#else
+        // Release: guard-return means the scene was never registered.
+        g->create_scene(scene_b, nullptr);
+        EXPECT_EQ(g->status(scene_b), scene_status::unloaded);
+#endif
+    }
+
+    // Test 2: create_scene with a duplicate (already registered) scene id
+    {
+        g->create_scene(scene_a, build_scene_a);
+
+#ifndef NDEBUG
+        EXPECT_DEATH(g->create_scene(scene_a, build_scene_b), "scene is already registered");
+#else
+        // Release: guard-return leaves the original registration untouched, second call is a no-op.
+        g->create_scene(scene_a, build_scene_b);
+        test_prepare_to_play(*g);
+        g->load_scene(scene_a);
+        g->activate_scene(scene_a);
+        EXPECT_EQ(count_scene_entities(*g, scene_a), 3u);
+#endif
+    }
+}
+
+TEST_F(GameTests, UnregisteredSceneGuarded)
+{
+    // Test 1: load_scene on an unregistered scene
+    {
+#ifndef NDEBUG
+        EXPECT_SCENE_UNREGISTERED_DEATH(g->load_scene(scene_a));
+#else
+        // Release: guard-return, no entities flushed for an unregistered scene.
+        g->load_scene(scene_a);
+        EXPECT_EQ(g->status(scene_a), scene_status::unloaded);
+        EXPECT_EQ(g->entities().size(), 0u);
+#endif
+    }
+
+    // Test 2: activate_scene on an unregistered scene
+    {
+#ifndef NDEBUG
+        EXPECT_SCENE_UNREGISTERED_DEATH(g->activate_scene(scene_a));
+#else
+        // Release: guard-return, no insertion into m_active_scenes for an unregistered scene.
+        g->activate_scene(scene_a);
+        EXPECT_EQ(g->status(scene_a), scene_status::unloaded);
+#endif
+    }
+
+    // Test 3: deactivate_scene on an unregistered scene
+    {
+#ifndef NDEBUG
+        EXPECT_SCENE_UNREGISTERED_DEATH(g->deactivate_scene(scene_a));
+#else
+        // Release: guard-return, no-op for an unregistered scene.
+        g->deactivate_scene(scene_a);
+        EXPECT_EQ(g->status(scene_a), scene_status::unloaded);
+#endif
+    }
+
+    // Test 4: unload_scene on an unregistered scene
+    {
+#ifndef NDEBUG
+        EXPECT_SCENE_UNREGISTERED_DEATH(g->unload_scene(scene_a));
+#else
+        // Release: guard-return, no-op for an unregistered scene.
+        g->unload_scene(scene_a);
+        EXPECT_EQ(g->status(scene_a), scene_status::unloaded);
+#endif
+    }
+
+    // Test 5: status on an unregistered scene id
+    {
+#ifndef NDEBUG
+        EXPECT_SCENE_UNREGISTERED_DEATH((void)g->status(scene_a));
+#else
+        // Release: guard-return, unregistered id is a well-defined unloaded rather than UB.
+        EXPECT_EQ(g->status(scene_a), scene_status::unloaded);
+#endif
+    }
+}
+
+#ifndef NDEBUG
+TEST_F(GameTests, SceneEntitiesUnregisteredSceneIsGuarded)
+{
+    EXPECT_DEATH((void)g->scene_entities(scene_a), "game::scene_entities\\(\\): scene is not registered");
+}
+#endif
+
+TEST_F(GameTests, RepeatedLoadOrActivateGuarded)
+{
+    g->create_scene(scene_a, build_scene_a);
+    g->create_scene(scene_b, build_scene_b);
+    test_prepare_to_play(*g);
+
+    // Test 1: load_scene called again while already loaded
+    {
+        g->load_scene(scene_a);
+
+#ifndef NDEBUG
+        EXPECT_DEATH(g->load_scene(scene_a), "scene is not unloaded");
+#else
+        // Release: guard-return, second load doesn't double-flush the pending command_buffer.
+        g->load_scene(scene_a);
+        g->activate_scene(scene_a);
+        EXPECT_EQ(count_scene_entities(*g, scene_a), 3u);
+#endif
+    }
+
+    // Test 2: activate_scene called again while already active
+    {
+        g->load_scene(scene_b);
+        g->activate_scene(scene_b);
+
+#ifndef NDEBUG
+        EXPECT_DEATH(g->activate_scene(scene_b), "scene is not loaded or inactive");
+#else
+        // Release: guard-return, second activate doesn't duplicate the m_active_scenes entry.
+        g->activate_scene(scene_b);
+        EXPECT_EQ(g->status(scene_b), scene_status::active);
+#endif
+    }
+}
+
+TEST_F(GameTests, InvalidDeactivateOrUnloadGuarded)
+{
+    g->create_scene(scene_a, build_scene_a);
+    g->create_scene(scene_b, build_scene_b);
+    test_prepare_to_play(*g);
+
+    // Test 1: deactivate_scene on a scene that's only loaded, not active
+    {
+        g->load_scene(scene_a);
+
+#ifndef NDEBUG
+        EXPECT_DEATH(g->deactivate_scene(scene_a), "scene is not active");
+#else
+        // Release: guard-return, scene stays loaded, nothing to deactivate since it was never flushed.
+        g->deactivate_scene(scene_a);
+        EXPECT_EQ(g->status(scene_a), scene_status::loaded);
+        EXPECT_EQ(g->entities().size(), 0u);
+#endif
+    }
+
+    // Test 2: unload_scene on an already-unloaded scene
+    {
+#ifndef NDEBUG
+        EXPECT_DEATH(g->unload_scene(scene_b), "scene is already unloaded");
+#else
+        // Release: guard-return, no-op on an already-unloaded scene.
+        g->unload_scene(scene_b);
+        EXPECT_EQ(g->status(scene_b), scene_status::unloaded);
+        EXPECT_EQ(g->entities().size(), 0u);
+#endif
+    }
+}
+
+TEST_F(GameTests, CreateEntityRequiresActiveScene)
+{
+#ifndef NDEBUG
+    g->create_scene(scene_a, build_scene_a);
+    g->create_scene(scene_b, build_scene_b);
+    test_prepare_to_play(*g);
+
+    EXPECT_DEATH(g->create_entity(static_cast<scene_id>(999)), "scene is not registered");
+
+    g->load_scene(scene_a);
+    EXPECT_DEATH(g->create_entity(scene_a), "scene is not active");
+
+    g->load_scene(scene_b);
+    g->activate_scene(scene_b);
+    g->deactivate_scene(scene_b);
+    EXPECT_DEATH(g->create_entity(scene_b), "scene is not active");
+#endif
+
+    // create_entity's Comps... pack rejects a transform passed through it (compile-time guard)
+    // Uncommenting the line below must fail to compile:
+    // g->create_entity(scene_a, components::transform{}, components::transform{});
+}
+
 TEST_F(GameTests, FreezeGuarded)
 {
     const scene_id unregistered = static_cast<scene_id>(999);
@@ -994,16 +1215,16 @@ TEST_F(GameTests, FreezeGuarded)
         g->unfreeze_all();
 
 #ifndef NDEBUG
-        EXPECT_SCENE_UNREGISTERED_DEATH((g->freeze_scenes({scene_a, unregistered, scene_b})));
-        EXPECT_SCENE_UNREGISTERED_DEATH((g->unfreeze_scenes({scene_a, unregistered, scene_b})));
+        EXPECT_SCENE_UNREGISTERED_DEATH((g->freeze_scenes({ scene_a, unregistered, scene_b })));
+        EXPECT_SCENE_UNREGISTERED_DEATH((g->unfreeze_scenes({ scene_a, unregistered, scene_b })));
 #else
         // Release: the bad element is skipped and the rest are still applied.
-        g->freeze_scenes({scene_a, unregistered, scene_b});
+        g->freeze_scenes({ scene_a, unregistered, scene_b });
         EXPECT_TRUE(g->is_scene_frozen(scene_a));
         EXPECT_TRUE(g->is_scene_frozen(scene_b));
         EXPECT_FALSE(g->entities().is_scene_frozen(unregistered));
 
-        g->unfreeze_scenes({scene_a, unregistered, scene_b});
+        g->unfreeze_scenes({ scene_a, unregistered, scene_b });
         EXPECT_FALSE(g->is_scene_frozen(scene_a));
         EXPECT_FALSE(g->is_scene_frozen(scene_b));
 #endif
@@ -1012,7 +1233,7 @@ TEST_F(GameTests, FreezeGuarded)
     // Test 5: is_scene_frozen on an unregistered scene
     {
 #ifndef NDEBUG
-        EXPECT_SCENE_UNREGISTERED_DEATH(g->is_scene_frozen(unregistered));
+        EXPECT_SCENE_UNREGISTERED_DEATH((void)g->is_scene_frozen(unregistered));
 #else
         // Release: guard-return, an unregistered scene is not frozen.
         EXPECT_FALSE(g->is_scene_frozen(unregistered));
@@ -1025,7 +1246,6 @@ TEST_F(GameTests, PrePlayFreezeIsGuarded)
     g->create_scene(scene_a, build_scene_a);
     g->load_scene(scene_a);
     g->activate_scene(scene_a);
-    ASSERT_EQ(g->status(scene_a), scene_status::unloaded);
 
 #ifndef NDEBUG
     EXPECT_DEATH(g->freeze_scene(scene_a), "scene is not active");
@@ -1034,126 +1254,6 @@ TEST_F(GameTests, PrePlayFreezeIsGuarded)
     g->freeze_scene(scene_a);
     EXPECT_FALSE(g->entities().is_scene_frozen(scene_a));
 #endif
-
-    // No scene is active yet, so these are silent no-ops in both builds.
-    g->freeze_all_except(scene_a);
-    g->unfreeze_all();
-    g->freeze_scenes({});
-
-    test_prepare_to_play(*g);
-    EXPECT_EQ(g->status(scene_a), scene_status::active);
-    EXPECT_FALSE(g->is_scene_frozen(scene_a));
-    EXPECT_EQ(count_active_scene_entities(*g, scene_a), 3u);
-}
-
-TEST_F(GameTests, FreezeCoexistsWithOtherSceneApis)
-{
-    auto [P, C] = setup_two_scenes(*g);
-
-    // Test 1: changing the layer of a frozen scene keeps it frozen and active
-    {
-        g->freeze_scene(scene_a);
-        g->set_scene_layer(scene_a, 5);
-        EXPECT_EQ(g->scene_layer(scene_a), 5);
-        EXPECT_TRUE(g->is_scene_frozen(scene_a));
-        EXPECT_EQ(g->status(scene_a), scene_status::active);
-    }
-
-    // Test 2: an entity adopted into a frozen scene is frozen, and visible again once adopted out
-    {
-        g->entities().set_parent(C, P);
-        ASSERT_NE(g->entities().get_component<components::scene_tag>(C), nullptr);
-        EXPECT_EQ(g->entities().get_component<components::scene_tag>(C)->id, scene_a);
-        EXPECT_TRUE(g->entities().is_active(C));
-        EXPECT_EQ(count_active_scene_entities(*g, scene_a), 0u);
-        EXPECT_EQ(count_scene_entities(*g, scene_a), 4u);
-
-        entity new_parent = g->create_entity(scene_b);
-        g->entities().set_parent(C, new_parent);
-        EXPECT_EQ(g->entities().get_component<components::scene_tag>(C)->id, scene_b);
-        EXPECT_EQ(count_active_scene_entities(*g, scene_a), 0u);
-        EXPECT_EQ(count_scene_entities(*g, scene_a), 3u);
-        EXPECT_EQ(count_active_scene_entities(*g, scene_b), 2u);
-    }
-
-    // Test 3: unloading another scene leaves the freeze alone
-    {
-        g->unload_scene(scene_b);
-        EXPECT_TRUE(g->is_scene_frozen(scene_a));
-    }
-}
-
-TEST_F(GameTests, RegisteredSystemsRunInRegistrationOrder)
-{
-    g_system_order.clear();
-
-    g->register_system("first", push_order(1));
-    g->register_system("second", free_function_system);
-    g->register_system<const components::transform, marker>("third", push_order(3));
-
-    EXPECT_TRUE(g_system_order.empty());
-
-    test_run_systems(*g);
-    EXPECT_EQ(g_system_order, (std::vector<int>{1, 2, 3}));
-
-    test_run_systems(*g);
-    EXPECT_EQ(g_system_order, (std::vector<int>{1, 2, 3, 1, 2, 3}));
-}
-
-TEST_F(GameTests, SystemsRunInScheduledOrder)
-{
-    g_system_order.clear();
-
-    g->register_system<const world_transform_marker, const camera_matrices_marker>(
-        "render_system", push_order(3));
-    g->register_system<const world_transform_marker, camera_matrices_marker>(
-        "camera_system", push_order(2));
-    g->register_system<world_transform_marker>("transform_system", push_order(1));
-
-    test_run_systems(*g);
-    EXPECT_EQ(g_system_order, (std::vector<int>{1, 2, 3}));
-
-    test_run_systems(*g);
-    EXPECT_EQ(g_system_order, (std::vector<int>{1, 2, 3, 1, 2, 3}));
-}
-
-TEST_F(GameTests, RunBeforeOverridesDerivedOrder)
-{
-    g_system_order.clear();
-
-    g->register_system<marker>("w", push_order(1));
-    g->register_system<const marker>("r", push_order(2));
-    g->run_before("r", "w");
-
-    test_run_systems(*g);
-    EXPECT_EQ(g_system_order, (std::vector<int>{2, 1}));
-}
-
-TEST_F(GameTests, RunBeforeResolvesForwardReferences)
-{
-    g_system_order.clear();
-
-    g->run_before("late", "early");
-    g->register_system("early", push_order(1));
-    g->register_system("late", push_order(2));
-
-    test_run_systems(*g);
-    EXPECT_EQ(g_system_order, (std::vector<int>{2, 1}));
-}
-
-TEST_F(GameTests, BadRunBeforeHintsAreSkipped)
-{
-    g_system_order.clear();
-
-    g->register_system("a", push_order(1));
-    g->register_system("b", push_order(2));
-    g->run_before("ghost", "a");
-    g->run_before("a", "a");
-    g->run_before("b", "a");
-    g->run_before("a", "b");
-
-    test_run_systems(*g);
-    EXPECT_EQ(g_system_order, (std::vector<int>{2, 1}));
 }
 
 TEST_F(GameTests, RunBeforeGuarded)
@@ -1169,7 +1269,7 @@ TEST_F(GameTests, RunBeforeGuarded)
 #else
     g->run_before("b", "a");
     test_run_systems(*g);
-    EXPECT_EQ(g_system_order, (std::vector<int>{1, 2}));
+    EXPECT_EQ(g_system_order, (std::vector<int>{ 1, 2 }));
 #endif
 }
 
@@ -1187,7 +1287,7 @@ TEST_F(GameTests, PrepareToPlayRunsOnce)
 #else
     test_prepare_to_play(*g);
     test_run_systems(*g);
-    EXPECT_EQ(g_system_order, (std::vector<int>{2, 1}));
+    EXPECT_EQ(g_system_order, (std::vector<int>{ 2, 1 }));
 #endif
 }
 
@@ -1199,13 +1299,13 @@ TEST_F(GameTests, RegisterSystemGuarded)
 
     // Test 1: registering a null function
     {
-        void (*null_system)(game&) = nullptr;
+        void (*null_system)(game &) = nullptr;
 
 #ifndef NDEBUG
         EXPECT_DEATH(g->register_system("null", null_system), "system function is null");
 #else
         g->register_system("null", null_system);
-        g->register_system("counter", [&calls](game&) { ++calls; });
+        g->register_system("counter", [&calls](game &) { ++calls; });
         test_run_systems(*g);
         EXPECT_EQ(calls, 1);
 #endif
@@ -1216,7 +1316,7 @@ TEST_F(GameTests, RegisterSystemGuarded)
         test_prepare_to_play(*g);
 
 #ifndef NDEBUG
-        EXPECT_DEATH(g->register_system("late", [](game&) {}), "cannot be registered during game::play");
+        EXPECT_DEATH(g->register_system("late", [](game &) { }), "cannot be registered during game::play");
 #else
         g_system_order.clear();
         g->register_system("late", push_order(1));
@@ -1229,28 +1329,28 @@ TEST_F(GameTests, RegisterSystemGuarded)
 TEST_F(GameTests, RegisterSystemRejectsDuplicateNames)
 {
 #ifndef NDEBUG
-    g->register_system("dup", [](game&) {});
-    EXPECT_DEATH(g->register_system("dup", [](game&) {}), "already registered");
+    g->register_system("dup", [](game &) { });
+    EXPECT_DEATH(g->register_system("dup", [](game &) { }), "already registered");
 #else
     g_system_order.clear();
     g->register_system("dup", push_order(1));
     g->register_system("dup", push_order(2));
     g->register_system("other", push_order(3));
     test_run_systems(*g);
-    EXPECT_EQ(g_system_order, (std::vector<int>{1, 3}));
+    EXPECT_EQ(g_system_order, (std::vector<int>{ 1, 3 }));
 #endif
 }
 
 TEST_F(GameTests, RegisterSystemRejectsEmptyName)
 {
 #ifndef NDEBUG
-    EXPECT_DEATH(g->register_system("", [](game&) {}), "system name is empty");
+    EXPECT_DEATH(g->register_system("", [](game &) { }), "system name is empty");
 #else
     g_system_order.clear();
     g->register_system("", push_order(1));
     g->register_system("ok", push_order(2));
     test_run_systems(*g);
-    EXPECT_EQ(g_system_order, (std::vector<int>{2}));
+    EXPECT_EQ(g_system_order, (std::vector<int>{ 2 }));
 #endif
 }
 
@@ -1265,23 +1365,95 @@ TEST_F(GameTests, SecondCreateFailsWhileFirstAlive)
 #endif
 }
 
+//==============================================================================
+//              GameMoveTests - game move tests
+//==============================================================================
+
 class GameMoveTests : public ::testing::Test
 {
 };
 
-TEST_F(GameMoveTests, MoveConstructorNoDoubleDestroy)
+//==============================================================================
+//                        Move
+//==============================================================================
+
+TEST_F(GameMoveTests, MoveConstruction)
+{
+    // Test 1: move constructor doesn't double destroy
+    {
+        test_utils::init_headless_gl();
+        auto result = game::create("GameMoveTests.MoveConstructorNoDoubleDestroy", 320, 240, colorcoe::red());
+        SKIP_IF_NO_GAME(result);
+
+        game moved(std::move(*result));
+
+        // Different from create()'s default background_color, so this proves state actually
+        // transferred, not just that nothing crashed - both destructors run cleanly at scope
+        // exit with no double glfwTerminate()/logcoe::shutdown()/soundcoe::shutdown().
+        EXPECT_EQ(moved.background_color(), colorcoe::red());
+    }
+
+    // Test 2: moved-from game has no window
+    {
+        test_utils::init_headless_gl();
+        auto result = game::create("GameMoveTests.MovedFromGameHasNoWindow");
+        SKIP_IF_NO_GAME(result);
+
+        game moved(std::move(*result));
+        game &source = *result;
+
+        EXPECT_EQ(source.window(), nullptr);
+    }
+}
+
+TEST_F(GameMoveTests, SystemsSurviveGameMove)
 {
     test_utils::init_headless_gl();
-    auto result = game::create("GameMoveTests.MoveConstructorNoDoubleDestroy", 320, 240, colorcoe::red());
+    auto result = game::create("GameMoveTests.SystemsSurviveGameMove");
     SKIP_IF_NO_GAME(result);
+
+    g_system_order.clear();
+    int calls = 0;
+    result->register_system("counter", [&calls](game &)
+    {
+        ++calls;
+        g_system_order.push_back(1);
+    });
+    result->register_system("second", push_order(2));
+    result->run_before("second", "counter");
 
     game moved(std::move(*result));
 
-    // Different from create()'s default background_color, so this proves state actually
-    // transferred, not just that nothing crashed - both destructors run cleanly at scope
-    // exit with no double glfwTerminate()/logcoe::shutdown()/soundcoe::shutdown().
-    EXPECT_EQ(moved.background_color(), colorcoe::red());
+    test_run_systems(moved);
+    EXPECT_EQ(calls, 1);
+    EXPECT_EQ(g_system_order, (std::vector<int>{ 2, 1 }));
+
+    test_run_systems(*result);
+    EXPECT_EQ(calls, 1);
+    EXPECT_EQ(g_system_order, (std::vector<int>{ 2, 1 }));
 }
+
+TEST_F(GameMoveTests, FrozenStateSurvivesGameMove)
+{
+    test_utils::init_headless_gl();
+    auto result = game::create("GameMoveTests.FrozenStateSurvivesGameMove");
+    SKIP_IF_NO_GAME(result);
+
+    setup_two_scenes(*result);
+    result->freeze_scene(scene_a);
+
+    game moved(std::move(*result));
+
+    EXPECT_TRUE(moved.is_scene_frozen(scene_a));
+    EXPECT_FALSE(moved.is_scene_frozen(scene_b));
+
+    EXPECT_EQ(count_active_scene_entities(moved, scene_a), 0u);
+    EXPECT_EQ(count_scene_entities(moved, scene_a), 3u);
+}
+
+//==============================================================================
+//                        Move Guarded
+//==============================================================================
 
 TEST_F(GameMoveTests, MovedFromGameGuardsAgainstUse)
 {
@@ -1291,8 +1463,6 @@ TEST_F(GameMoveTests, MovedFromGameGuardsAgainstUse)
 
     game moved(std::move(*result));
     game &source = *result;
-
-    EXPECT_EQ(source.window(), nullptr);
 
 #ifndef NDEBUG
     EXPECT_DEATH(source.set_background_color(colorcoe::blue()), "called on a moved-from game");
@@ -1313,9 +1483,9 @@ TEST_F(GameMoveTests, RegisterSystemOnMovedFromGameGuarded)
     int calls = 0;
 
 #ifndef NDEBUG
-    EXPECT_DEATH(result->register_system("moved", [&calls](game&) { ++calls; }), "called on a moved-from game");
+    EXPECT_DEATH(result->register_system("moved", [&calls](game &) { ++calls; }), "called on a moved-from game");
 #else
-    result->register_system("counter", [&calls](game&) { ++calls; });
+    result->register_system("counter", [&calls](game &) { ++calls; });
     test_run_systems(*result);
     EXPECT_EQ(calls, 0);
 #endif
@@ -1341,7 +1511,7 @@ TEST_F(GameMoveTests, RunBeforeOnMovedFromGameGuarded)
     EXPECT_TRUE(g_system_order.empty());
 
     test_run_systems(moved);
-    EXPECT_EQ(g_system_order, (std::vector<int>{1, 2}));
+    EXPECT_EQ(g_system_order, (std::vector<int>{ 1, 2 }));
 #endif
 }
 
@@ -1369,10 +1539,10 @@ TEST_F(GameMoveTests, MovedFromGameGuardsEveryPublicMethod)
     EXPECT_DEATH(source.unload_scene(scene_a), "called on a moved-from game");
     EXPECT_DEATH(source.freeze_scene(scene_a), "called on a moved-from game");
     EXPECT_DEATH(source.unfreeze_scene(scene_a), "called on a moved-from game");
-    EXPECT_DEATH(source.freeze_scenes({scene_a}), "called on a moved-from game");
-    EXPECT_DEATH(source.unfreeze_scenes({scene_a}), "called on a moved-from game");
+    EXPECT_DEATH(source.freeze_scenes({ scene_a }), "called on a moved-from game");
+    EXPECT_DEATH(source.unfreeze_scenes({ scene_a }), "called on a moved-from game");
     EXPECT_DEATH(source.freeze_all_except(scene_a), "called on a moved-from game");
-    EXPECT_DEATH(source.freeze_all_except({scene_a}), "called on a moved-from game");
+    EXPECT_DEATH(source.freeze_all_except({ scene_a }), "called on a moved-from game");
     EXPECT_DEATH(source.unfreeze_all(), "called on a moved-from game");
     EXPECT_DEATH(source.set_scene_layer(scene_a, 1), "called on a moved-from game");
     EXPECT_DEATH((void)const_source.has_scene(scene_a), "called on a moved-from game");
@@ -1384,7 +1554,7 @@ TEST_F(GameMoveTests, MovedFromGameGuardsEveryPublicMethod)
 #else
     (void)source.entities();
     (void)const_source.entities();
-    EXPECT_EQ(const_source.background_color(), colorcoe::darkSlateGray());
+    EXPECT_EQ(const_source.background_color(), colorcoe::dark_slate_gray());
 
     source.set_log_level(logcoe::LogLevel::DEBUG);
     source.create_scene(scene_c, build_scene_c);
@@ -1395,10 +1565,10 @@ TEST_F(GameMoveTests, MovedFromGameGuardsEveryPublicMethod)
     source.unload_scene(scene_a);
     source.freeze_scene(scene_a);
     source.unfreeze_scene(scene_a);
-    source.freeze_scenes({scene_a});
-    source.unfreeze_scenes({scene_a});
+    source.freeze_scenes({ scene_a });
+    source.unfreeze_scenes({ scene_a });
     source.freeze_all_except(scene_a);
-    source.freeze_all_except({scene_a});
+    source.freeze_all_except({ scene_a });
     source.unfreeze_all();
     source.set_scene_layer(scene_a, 1);
 
@@ -1409,45 +1579,4 @@ TEST_F(GameMoveTests, MovedFromGameGuardsEveryPublicMethod)
     EXPECT_TRUE(const_source.scene_entities(scene_a).empty());
     EXPECT_EQ(source.create_entity(scene_a), entity::invalid());
 #endif
-}
-
-TEST_F(GameMoveTests, SystemsSurviveGameMove)
-{
-    test_utils::init_headless_gl();
-    auto result = game::create("GameMoveTests.SystemsSurviveGameMove");
-    SKIP_IF_NO_GAME(result);
-
-    g_system_order.clear();
-    int calls = 0;
-    result->register_system("counter", [&calls](game&) { ++calls; g_system_order.push_back(1); });
-    result->register_system("second", push_order(2));
-    result->run_before("second", "counter");
-
-    game moved(std::move(*result));
-
-    test_run_systems(moved);
-    EXPECT_EQ(calls, 1);
-    EXPECT_EQ(g_system_order, (std::vector<int>{2, 1}));
-
-    test_run_systems(*result);
-    EXPECT_EQ(calls, 1);
-    EXPECT_EQ(g_system_order, (std::vector<int>{2, 1}));
-}
-
-TEST_F(GameMoveTests, FrozenStateSurvivesGameMove)
-{
-    test_utils::init_headless_gl();
-    auto result = game::create("GameMoveTests.FrozenStateSurvivesGameMove");
-    SKIP_IF_NO_GAME(result);
-
-    setup_two_scenes(*result);
-    result->freeze_scene(scene_a);
-
-    game moved(std::move(*result));
-
-    EXPECT_TRUE(moved.is_scene_frozen(scene_a));
-    EXPECT_FALSE(moved.is_scene_frozen(scene_b));
-
-    EXPECT_EQ(count_active_scene_entities(moved, scene_a), 0u);
-    EXPECT_EQ(count_scene_entities(moved, scene_a), 3u);
 }

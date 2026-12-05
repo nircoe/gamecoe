@@ -1,9 +1,12 @@
-#include <gtest/gtest.h>
-#include <support/gl_context.hpp>
 #include <gamecoe/graphics/texture.hpp>
+#include <support/gl_context.hpp>
+#include <glad/gl.h>
+#include <gtest/gtest.h>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
-#include <glad/gl.h>
+#include <string>
+#include <utility>
 
 using namespace gamecoe;
 using namespace gamecoe::graphics;
@@ -22,56 +25,55 @@ namespace
         }
         return path;
     }
-}
+} // namespace
 
 //==============================================================================
 //              TextureTests - graphics::texture class tests
 //==============================================================================
 
-class TextureTests : public GLContextTest {};
+class TextureTests : public GLContextTest
+{
+};
 
 //==============================================================================
 //                        Creation
 //==============================================================================
 
-TEST_F(TextureTests, CreateSuccess)
+TEST_F(TextureTests, Creation)
 {
     SKIP_IF_NO_GL();
 
-    auto path = write_temp_ppm("texture_tests_valid.ppm", 2, 2);
+    // Test 1: create succeeds
+    {
+        auto path = write_temp_ppm("texture_tests_valid.ppm", 2, 2);
 
-    auto result = texture::create_2d(path.string());
-    ASSERT_TRUE(result.has_value());
-    EXPECT_NE(result->id(), 0u);
-    EXPECT_EQ(result->dimension(), static_cast<std::int32_t>(GL_TEXTURE_2D));
+        auto result = texture::create_2d(path.string());
+        ASSERT_TRUE(result.has_value());
+        EXPECT_NE(result->id(), 0u);
+        EXPECT_EQ(result->dimension(), static_cast<std::int32_t>(GL_TEXTURE_2D));
 
-    std::filesystem::remove(path);
-}
+        std::filesystem::remove(path);
+    }
 
-TEST_F(TextureTests, CreateMissingFileFails)
-{
-    SKIP_IF_NO_GL();
+    // Test 2: create with a missing file fails
+    {
+        auto result = texture::create_2d("/nonexistent/path/texture_tests_missing.ppm");
+        ASSERT_FALSE(result.has_value());
+        EXPECT_EQ(result.error().code, error_code::image_load_failure);
+    }
 
-    auto result = texture::create_2d("/nonexistent/path/texture_tests_missing.ppm");
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error().code, error_code::image_load_failure);
-}
+    // Test 3: create with and without mipmaps
+    {
+        auto path = write_temp_ppm("texture_tests_mipmap.ppm", 4, 4);
 
-TEST_F(TextureTests, CreateMipmapOption)
-{
-    SKIP_IF_NO_GL();
+        auto with_mipmap = texture::create_2d(path.string(), true, true);
+        EXPECT_TRUE(with_mipmap.has_value());
 
-    auto path = write_temp_ppm("texture_tests_mipmap.ppm", 4, 4);
+        auto without_mipmap = texture::create_2d(path.string(), true, false);
+        EXPECT_TRUE(without_mipmap.has_value());
 
-    // Test 1: generate_mipmap = true succeeds
-    auto with_mipmap = texture::create_2d(path.string(), true, true);
-    EXPECT_TRUE(with_mipmap.has_value());
-
-    // Test 2: generate_mipmap = false succeeds
-    auto without_mipmap = texture::create_2d(path.string(), true, false);
-    EXPECT_TRUE(without_mipmap.has_value());
-
-    std::filesystem::remove(path);
+        std::filesystem::remove(path);
+    }
 }
 
 //==============================================================================
@@ -87,8 +89,8 @@ TEST_F(TextureTests, SetParametersSuccess)
     auto result = texture::create_2d(path.string());
     ASSERT_TRUE(result.has_value());
 
-    auto params = result->set_parameters(texture_wrap::repeat, texture_wrap::clamp_to_edge,
-                                          texture_filter::linear, texture_filter::linear);
+    auto params = result->set_parameters(texture_wrap::repeat, texture_wrap::clamp_to_edge, texture_filter::linear,
+                                         texture_filter::linear);
     EXPECT_TRUE(params.has_value());
 
     std::filesystem::remove(path);
