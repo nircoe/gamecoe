@@ -46,7 +46,9 @@
 // gamecoe toolkit empty methods
 
 // if we are using soundcoe but not logcoe, soundcoe will create the empty methods for logcoe...
-#if !GAMECOE_USE_LOGCOE && !GAMECOE_USE_SOUNDCOE
+// other libs use the same LOGCOE_STUBS name, so logcoe isn't defined twice
+#if !GAMECOE_USE_LOGCOE && !GAMECOE_USE_SOUNDCOE && !defined(LOGCOE_STUBS)
+    #define LOGCOE_STUBS
     #include <string>
     namespace logcoe
     {
