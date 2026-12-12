@@ -179,7 +179,7 @@ jobs:
         status=0
         gcovr --root . --object-directory build \
           --filter 'src/' --filter 'include/' --exclude-throw-branches \
-          --fail-under-line 0 --fail-under-function 0 --fail-under-branch 0 \
+          --fail-under-line 85 --fail-under-function 88 --fail-under-branch 60 \
           --markdown coverage.md --markdown-summary summary.md \
           --markdown-title "gamecoe Code Coverage Report" \
           --html-details coverage.html --html-single-page \
