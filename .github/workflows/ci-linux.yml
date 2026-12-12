@@ -108,3 +108,113 @@ jobs:
     - name: Check formatting
       run: git ls-files '*.cpp' '*.hpp' ':!:external/' | xargs clang-format --dry-run -Werror
       shell: bash
+
+  coverage:
+    name: Linux GCC Coverage
+    runs-on: ubuntu-26.04
+    if: github.event.pull_request.draft == false || github.event_name == 'push'
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      # Same software GL, headless setup and null audio as the build-and-test job
+      GAMECOE_HEADLESS_GL_MAJOR: 4
+      GAMECOE_HEADLESS_GL_MINOR: 5
+      ALSOFT_DRIVERS: 'null'
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v7
+      with:
+        submodules: 'recursive'
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y xorg-dev libgl1-mesa-dev libglu1-mesa-dev libgl1-mesa-dri
+      shell: bash
+
+    - name: Setup ccache
+      uses: hendrikmuhs/ccache-action@v1.2
+      with:
+        key: ccache-${{ runner.os }}-coverage-${{
+          hashFiles('cmake/glfw.cmake', 'cmake/glad.cmake', 'cmake/glm.cmake',
+          'cmake/testcoe.cmake', 'cmake/logcoe.cmake', 'cmake/soundcoe.cmake') }}
+        restore-keys: ccache-${{ runner.os }}-coverage-
+
+    - name: Install gcovr
+      run: pipx install gcovr==8.9
+      shell: bash
+
+    - name: Configure CMake
+      run: |
+        cmake -B build -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ \
+          -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="--coverage -fprofile-update=atomic" \
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+          -DGAMECOE_USE_SOUNDCOE=ON -DGAMECOE_USE_LOGCOE=ON -DGAMECOE_BUILD_TESTS=ON \
+          -DGAMECOE_GLFW_WAYLAND=OFF -DSOUNDCOE_ONLY_NULL_BACKEND=ON \
+          -DGAMECOE_GRAPHICS_VERSION_MAJOR=$GAMECOE_HEADLESS_GL_MAJOR \
+          -DGAMECOE_GRAPHICS_VERSION_MINOR=$GAMECOE_HEADLESS_GL_MINOR
+      shell: bash
+
+    - name: Build
+      run: cmake --build build
+      shell: bash
+
+    - name: Run tests
+      working-directory: build
+      run: |
+        set -o pipefail
+        xvfb-run -a ./tests/gamecoe_tests | tee test_output.log
+        # A skipped GL suite would quietly lower the numbers, so treat it as a failure like the test job does
+        if grep -qE 'Test Suite: (WindowTests|GameTests|GameMoveTests|GraphicsBufferTests|VertexArrayTests|ShaderTests|TextureTests)' test_output.log; then
+          echo "::error::A GL-dependent test suite failed or was skipped - GL context creation may have failed unexpectedly in CI"
+          exit 1
+        fi
+      shell: bash
+
+    # Filters keep tests/ and the fetched dependencies out of the report
+    - name: Generate coverage report
+      id: gcovr
+      run: |
+        status=0
+        gcovr --root . --object-directory build \
+          --filter 'src/' --filter 'include/' --exclude-throw-branches \
+          --fail-under-line 85 --fail-under-function 88 --fail-under-branch 60 \
+          --markdown coverage.md --markdown-summary summary.md \
+          --markdown-title "gamecoe Code Coverage Report" \
+          --html-details coverage.html --html-single-page \
+          --html-title "gamecoe Code Coverage Report" || status=$?
+        cat coverage.md >> "$GITHUB_STEP_SUMMARY"
+        echo "status=$status" >> "$GITHUB_OUTPUT"
+      shell: bash
+
+    - name: Upload HTML report
+      id: report
+      uses: actions/upload-artifact@v7
+      with:
+        path: coverage.html
+        archive: false
+
+    - name: Write comment body
+      run: |
+        {
+          cat summary.md
+          echo
+          echo "[Full HTML report](${{ steps.report.outputs.artifact-url }}) | [Run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
+        } > comment.md
+      shell: bash
+
+    # Fork PRs get a read-only token, so they can't comment. Dependabot PRs
+    # get one too, so both are skipped.
+    - name: Post PR comment
+      if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+      uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
+      with:
+        header: coverage
+        path: comment.md
+
+    # Fails last so the summary, report and comment are published first
+    - name: Fail below the coverage floor
+      if: steps.gcovr.outputs.status != '0'
+      run: exit 1
+      shell: bash
