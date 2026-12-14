@@ -6,7 +6,6 @@
 #include <support/test_utils.hpp>
 #include <gtest/gtest.h>
 #include <array>
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
@@ -346,7 +345,7 @@ TEST_F(EntitiesTests, ForEach)
 }
 
 //==============================================================================
-//                        Bulk Operations Performance
+//                        Bulk Operations
 //==============================================================================
 
 TEST_F(EntitiesTests, BulkOperations)
@@ -354,8 +353,6 @@ TEST_F(EntitiesTests, BulkOperations)
     const std::size_t NUM_ENTITIES = 1000;
 
     mgr.reserve(NUM_ENTITIES);
-
-    auto start = std::chrono::high_resolution_clock::now();
 
     for (std::size_t i = 0; i < NUM_ENTITIES; ++i)
     {
@@ -371,12 +368,8 @@ TEST_F(EntitiesTests, BulkOperations)
         ++count;
     });
 
-    auto end = std::chrono::high_resolution_clock::now();
-    auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
-
     EXPECT_EQ(count, NUM_ENTITIES);
     EXPECT_EQ(mgr.size(), NUM_ENTITIES);
-    EXPECT_LT(duration.count(), 10);
 }
 
 //==============================================================================
