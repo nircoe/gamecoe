@@ -18,15 +18,30 @@
 
 namespace gamecoe
 {
+    class game;
+
     namespace components
     {
         struct parent;
         struct children;
     } // namespace components
 
+    namespace systems
+    {
+        void transform_system(game &g);
+    } // namespace systems
+
     // True for the hierarchy-managed relationship components - see entities::set_parent()/remove_parent()
     template <typename T>
     concept hierarchy_component = std::is_same_v<T, components::parent> || std::is_same_v<T, components::children>;
+
+    // Components only the engine writes. Everyone else gets them as const.
+    template <typename T>
+    concept read_only_component = std::is_same_v<std::remove_cvref_t<T>, components::world_transform>;
+
+    // False for a read-only component asked for as non-const.
+    template <typename T>
+    concept allowed_access = !read_only_component<T> || std::is_const_v<std::remove_reference_t<T>>;
 
     class entities
     {
@@ -121,6 +136,8 @@ namespace gamecoe
         void retag_subtree_scene(component_pool<components::scene_tag> &scene_tag_pool,
                                  entity root,
                                  const std::optional<components::scene_tag> &target_tag);
+
+        friend void systems::transform_system(game &);
 
     public:
         // Returns static and unique id for component T
@@ -238,8 +255,9 @@ namespace gamecoe
         }
 
         // Pointer may be invalidated by any add_component call (pool reallocation).
+        // Points to const for a read-only component (world_transform).
         template <typename T>
-        [[nodiscard]] T *get_component(entity e)
+        [[nodiscard]] std::conditional_t<read_only_component<T>, const T, T> *get_component(entity e)
         {
             if (!has_component<T>(e)) return nullptr;
 
@@ -304,10 +322,14 @@ namespace gamecoe
         void remove_children(entity parent);
 
         // Active entities only, and not the ones in a frozen scene. for_each_all() visits everything.
+        // A read-only component (world_transform) reaches func as const, same in for_each_all().
         template <typename T, typename Func>
         void for_each(Func &&func)
         {
-            for_each_unfrozen(find_pool<T>(), func);
+            if constexpr (read_only_component<T>)
+                std::as_const(*this).template for_each<T>(std::forward<Func>(func));
+            else
+                for_each_unfrozen(find_pool<T>(), func);
         }
 
         template <typename T, typename Func>
@@ -319,8 +341,15 @@ namespace gamecoe
         template <typename T, typename Func>
         void for_each_all(Func &&func)
         {
-            auto pool = find_pool<T>();
-            if (pool) pool->for_each_all(std::forward<Func>(func));
+            if constexpr (read_only_component<T>)
+            {
+                std::as_const(*this).template for_each_all<T>(std::forward<Func>(func));
+            }
+            else
+            {
+                auto pool = find_pool<T>();
+                if (pool) pool->for_each_all(std::forward<Func>(func));
+            }
         }
 
         template <typename T, typename Func>
@@ -334,6 +363,9 @@ namespace gamecoe
         template <typename... Components>
         extraction<Components...> extract()
         {
+            static_assert((allowed_access<Components> && ...),
+                          "entities::extract(): world_transform is read-only, ask for const world_transform");
+
             return extraction<Components...>(find_pool<std::remove_const_t<Components>>()...,
                                              find_pool<components::scene_tag>(), &m_frozen_scenes);
         }
@@ -350,6 +382,10 @@ namespace gamecoe
         template <typename... Components>
         extraction<Components...> extract_with_frozen()
         {
+            static_assert((allowed_access<Components> && ...),
+                          "entities::extract_with_frozen(): world_transform is read-only, ask for const "
+                          "world_transform");
+
             return extraction<Components...>(find_pool<std::remove_const_t<Components>>()..., nullptr, nullptr);
         }
 

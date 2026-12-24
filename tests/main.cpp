@@ -37,6 +37,7 @@ int print_help()
     std::cout << "  ShapeColliderTests       - Shape collider component tests" << std::endl;
     std::cout << "  SystemTests              - System entry and access set tests" << std::endl;
     std::cout << "  SchedulerTests           - System scheduler ordering tests" << std::endl;
+    std::cout << "  TransformSystemTests     - Transform hierarchy system tests" << std::endl;
     std::cout << std::endl;
     std::cout << "Example usage:" << std::endl;
     std::cout << "  ./gamecoe_tests --suite=EntityTests" << std::endl;

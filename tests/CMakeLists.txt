@@ -23,6 +23,7 @@ add_executable(gamecoe_tests
     component/shape_collider_tests.cpp
     system/system_tests.cpp
     system/scheduler_tests.cpp
+    system/transform_system_tests.cpp
 )
 
 target_link_libraries(gamecoe_tests

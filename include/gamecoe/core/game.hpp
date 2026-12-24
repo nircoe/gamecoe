@@ -160,7 +160,8 @@ namespace gamecoe
 
         // Systems run once per frame, ordered by what they read and write (writers before readers).
         // Two writers of the same component keep registration order. Unrelated systems have no promised order.
-        // Must be registered before play() starts. Names must be unique.
+        // Must be registered before play() starts. Names must be unique. "transform_system" is reserved, the engine
+        // adds its own when play() starts.
         template <typename... Components, typename Func>
         void register_system(std::string name, Func &&func);
 
@@ -174,6 +175,9 @@ namespace gamecoe
     template <typename... Components, typename Func>
     void game::register_system(std::string name, Func &&func)
     {
+        static_assert((allowed_access<Components> && ...),
+                      "game::register_system(): world_transform is read-only, register it as const world_transform");
+
         GAMECOE_ASSERT_GUARD(m_window.has_value(), "game::register_system(): called on a moved-from game");
         add_system(systems::create<Components...>(std::move(name), std::forward<Func>(func)));
     }

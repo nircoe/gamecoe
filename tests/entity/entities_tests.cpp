@@ -2318,6 +2318,47 @@ TEST_F(EntitiesTests, AddComponentToInactiveEntity)
 //                        Deep Hierarchy Cascade (iterative worklist, not recursion)
 //==============================================================================
 
+TEST_F(EntitiesTests, WorldTransformIsReadOnly)
+{
+    using components::world_transform;
+
+    static_assert(
+        std::is_same_v<decltype(mgr.get_component<world_transform>(entity::invalid())), const world_transform *>);
+    static_assert(
+        std::is_same_v<decltype(mgr.get_component<components::transform>(entity::invalid())), components::transform *>);
+    static_assert(allowed_access<const world_transform>);
+    static_assert(allowed_access<const world_transform &>);
+    static_assert(!allowed_access<world_transform>);
+    static_assert(!allowed_access<world_transform &>);
+    static_assert(allowed_access<components::transform>);
+
+    components::transform t;
+    t.position.x = 2.0f;
+    entity e = mgr.create(t);
+
+    // Test 1: for_each() and for_each_all() pass it as const
+    {
+        int visited = 0;
+        const auto check = [&visited, e](entity found, auto &world)
+        {
+            static_assert(std::is_same_v<decltype(world), const world_transform &>);
+            EXPECT_EQ(found, e);
+            EXPECT_NEAR(world.position().x, 2.0f, 1e-5f);
+            ++visited;
+        };
+        mgr.for_each<world_transform>(check);
+        mgr.for_each_all<world_transform>(check);
+        EXPECT_EQ(visited, 2);
+    }
+
+    // Test 2: extract() and extract_with_frozen() take it as const
+    {
+        EXPECT_EQ(test_utils::entities_of(mgr.extract<const world_transform>()), (std::vector<entity>{ e }));
+        EXPECT_EQ(test_utils::entities_of(mgr.extract_with_frozen<const world_transform>()),
+                  (std::vector<entity>{ e }));
+    }
+}
+
 TEST_F(EntitiesTests, DeepHierarchyCascade)
 {
     // destroy(), set_active() and set_parent()'s retag walk cascade a hierarchy via an explicit std::vector-backed

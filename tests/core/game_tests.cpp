@@ -1,6 +1,7 @@
 #include <gamecoe/component/parent_child.hpp>
 #include <gamecoe/component/scene_tag.hpp>
 #include <gamecoe/component/transform.hpp>
+#include <gamecoe/component/world_transform.hpp>
 #include <gamecoe/core/game.hpp>
 #include <gamecoe/entity/command_buffer.hpp>
 #include <gamecoe/entity/entities.hpp>
@@ -23,7 +24,7 @@ namespace gamecoe
     }
     void test_run_systems(game &g)
     {
-        if (!g.m_playing) g.prepare_to_play();
+        if (!g.m_playing && g.m_window) g.prepare_to_play();
         g.run_systems();
     }
 } // namespace gamecoe
@@ -890,7 +891,7 @@ TEST_F(GameTests, SystemsRunOrder)
 
         g->register_system<const world_transform_marker, const camera_matrices_marker>("render_system", push_order(3));
         g->register_system<const world_transform_marker, camera_matrices_marker>("camera_system", push_order(2));
-        g->register_system<world_transform_marker>("transform_system", push_order(1));
+        g->register_system<world_transform_marker>("world_system", push_order(1));
 
         test_run_systems(*g);
         EXPECT_EQ(g_system_order, (std::vector<int>{ 1, 2, 3 }));
@@ -942,6 +943,53 @@ TEST_F(GameTests, SystemsRunOrder)
 
         test_run_systems(*g);
         EXPECT_EQ(g_system_order, (std::vector<int>{ 2, 1 }));
+    }
+}
+
+TEST_F(GameTests, EngineRunsTransformSystem)
+{
+    const auto world_x = [](game &game_, entity e)
+    { return game_.entities().get_component<components::world_transform>(e)->position().x; };
+
+    // Test 1: runs with no user systems
+    {
+        entity e = g->entities().create();
+        g->entities().transform(e)->position.x = 3.0f;
+
+        test_run_systems(*g);
+        EXPECT_NEAR(world_x(*g, e), 3.0f, 1e-5f);
+    }
+
+    // Test 2: a system that writes transform runs before it
+    {
+        ASSERT_NO_FATAL_FAILURE(restart_game());
+
+        entity e = g->entities().create();
+        g->register_system<components::transform>("move", [e](game &game_)
+        { game_.entities().transform(e)->position.x = 4.0f; });
+
+        test_run_systems(*g);
+        EXPECT_NEAR(world_x(*g, e), 4.0f, 1e-5f);
+    }
+
+    // Test 3: an aiming system runs before it and a world_transform reader after it, in the same frame
+    {
+        ASSERT_NO_FATAL_FAILURE(restart_game());
+
+        entity e = g->entities().create();
+        float seen_by_aim = -1.0f;
+        float seen_by_reader = -1.0f;
+        g->register_system<const components::world_transform>("read", [&, e](game &game_)
+        { seen_by_reader = world_x(game_, e); });
+        g->register_system<components::transform, const components::world_transform>("aim", [&, e](game &game_)
+        {
+            seen_by_aim = world_x(game_, e);
+            game_.entities().transform(e)->position.x = 5.0f;
+        });
+
+        test_run_systems(*g);
+        EXPECT_NEAR(seen_by_aim, 0.0f, 1e-5f);
+        EXPECT_NEAR(seen_by_reader, 5.0f, 1e-5f);
     }
 }
 
@@ -1348,6 +1396,19 @@ TEST_F(GameTests, RegisterSystemRejectsEmptyName)
 #else
     g_system_order.clear();
     g->register_system("", push_order(1));
+    g->register_system("ok", push_order(2));
+    test_run_systems(*g);
+    EXPECT_EQ(g_system_order, (std::vector<int>{ 2 }));
+#endif
+}
+
+TEST_F(GameTests, RegisterSystemRejectsReservedName)
+{
+#ifndef NDEBUG
+    EXPECT_DEATH(g->register_system("transform_system", [](game &) { }), "is reserved for the engine");
+#else
+    g_system_order.clear();
+    g->register_system("transform_system", push_order(1));
     g->register_system("ok", push_order(2));
     test_run_systems(*g);
     EXPECT_EQ(g_system_order, (std::vector<int>{ 2 }));
