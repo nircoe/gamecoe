@@ -1,9 +1,12 @@
 #include <gamecoe/component/parent_child.hpp>
 #include <gamecoe/component/scene_tag.hpp>
 #include <gamecoe/component/transform.hpp>
+#include <gamecoe/component/world_transform.hpp>
 #include <gamecoe/entity/entities.hpp>
 #include <support/scene_id.hpp>
 #include <support/test_utils.hpp>
+#include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
 #include <gtest/gtest.h>
 #include <array>
 #include <cstddef>
@@ -58,6 +61,19 @@ namespace
         m.set_parent(mid, root);
         m.set_parent(leaf, mid);
         return { root, mid, leaf };
+    }
+
+    template <typename T>
+    std::vector<entity> pool_order(const entities &m)
+    {
+        std::vector<entity> order;
+        m.for_each_all<T>([&order](entity e, const T &) { order.push_back(e); });
+        return order;
+    }
+
+    void expect_same_pool_order(const entities &m)
+    {
+        EXPECT_EQ(pool_order<components::transform>(m), pool_order<components::world_transform>(m));
     }
 } // namespace
 
@@ -1025,7 +1041,7 @@ TEST_F(EntitiesTests, SelfActiveCascade)
         EXPECT_FALSE(found_velocity);
 
         bool found_scene_tag = false;
-        for (auto [ent, tag] : mgr.extract<components::scene_tag>())
+        for (auto [ent, tag] : mgr.extract<const components::scene_tag>())
             if (ent == e) found_scene_tag = true;
         EXPECT_FALSE(found_scene_tag);
     }
@@ -1198,11 +1214,11 @@ TEST_F(EntitiesTests, CreateWithScene)
         EXPECT_FALSE(in_active_extract<components::transform>(mgr, during));
 
         bool in_active_tags = false, in_all_tags = false;
-        mgr.for_each<components::scene_tag>([&](entity e, components::scene_tag &)
+        mgr.for_each<components::scene_tag>([&](entity e, const components::scene_tag &)
         {
             if (e == during) in_active_tags = true;
         });
-        mgr.for_each_all<components::scene_tag>([&](entity e, components::scene_tag &)
+        mgr.for_each_all<components::scene_tag>([&](entity e, const components::scene_tag &)
         {
             if (e == during) in_all_tags = true;
         });
@@ -1357,7 +1373,7 @@ TEST_F(EntitiesTests, SetParentAdoptsSubtreeScene)
         EXPECT_FALSE(mgr.is_active(leaf));
 
         bool active_found_root = false, active_found_mid = false, active_found_leaf = false;
-        mgr.for_each<components::scene_tag>([&](entity e, components::scene_tag &)
+        mgr.for_each<components::scene_tag>([&](entity e, const components::scene_tag &)
         {
             if (e == root) active_found_root = true;
             if (e == mid) active_found_mid = true;
@@ -1368,7 +1384,7 @@ TEST_F(EntitiesTests, SetParentAdoptsSubtreeScene)
         EXPECT_FALSE(active_found_leaf);
 
         bool all_found_root = false, all_found_mid = false, all_found_leaf = false;
-        mgr.for_each_all<components::scene_tag>([&](entity e, components::scene_tag &)
+        mgr.for_each_all<components::scene_tag>([&](entity e, const components::scene_tag &)
         {
             if (e == root) all_found_root = true;
             if (e == mid) all_found_mid = true;
@@ -1443,24 +1459,24 @@ TEST_F(EntitiesTests, ScenePause)
         EXPECT_FALSE(mgr.is_active(c));
     }
 
-    // Test 3: a child in a paused scene stays inactive when its parent is deactivated and reactivated
+    // Test 3: in a paused scene, deactivating and reactivating a parent leaves it and its child inactive
     {
         mgr.clear();
         entity p = mgr.create({}, scene_id::test_scene1);
         entity c = mgr.create();
         mgr.set_parent(c, p);
-        mgr.get_component<components::scene_tag>(c)->id = scene_id::test_scene2;
 
-        mgr.set_scene_paused(scene_id::test_scene2, true);
+        mgr.set_scene_paused(scene_id::test_scene1, true);
         EXPECT_FALSE(mgr.is_active(c));
 
         mgr.deactivate(p);
         mgr.activate(p);
 
-        EXPECT_TRUE(mgr.is_active(p));
+        EXPECT_FALSE(mgr.is_active(p));
         EXPECT_FALSE(mgr.is_active(c));
 
-        mgr.set_scene_paused(scene_id::test_scene2, false);
+        mgr.set_scene_paused(scene_id::test_scene1, false);
+        EXPECT_TRUE(mgr.is_active(p));
         EXPECT_TRUE(mgr.is_active(c));
     }
 
@@ -1636,9 +1652,9 @@ TEST_F(EntitiesTests, SetParentFollowsScenePause)
         EXPECT_TRUE(mgr.is_active(leaf));
 
         EXPECT_TRUE(in_active_extract<position>(mgr, leaf));
-        EXPECT_TRUE(in_active_extract<components::parent>(mgr, mid));
+        EXPECT_TRUE(in_active_extract<const components::parent>(mgr, mid));
         for (entity e : { root, mid, leaf })
-            EXPECT_TRUE(in_active_extract<components::scene_tag>(mgr, e));
+            EXPECT_TRUE(in_active_extract<const components::scene_tag>(mgr, e));
 
         mgr.remove_parent(root);
         EXPECT_TRUE(mgr.is_active(root));
@@ -1682,7 +1698,7 @@ TEST_F(EntitiesTests, SetParentFollowsScenePause)
 
         EXPECT_FALSE(in_active_extract<position>(mgr, leaf));
         for (entity e : { root, mid, leaf })
-            EXPECT_FALSE(in_active_extract<components::scene_tag>(mgr, e));
+            EXPECT_FALSE(in_active_extract<const components::scene_tag>(mgr, e));
 
         mgr.remove_parent(root);
         EXPECT_FALSE(mgr.is_active(root));
@@ -1693,7 +1709,7 @@ TEST_F(EntitiesTests, SetParentFollowsScenePause)
         EXPECT_TRUE(mgr.is_active(mid));
         EXPECT_TRUE(mgr.is_active(leaf));
         for (entity e : { root, mid, leaf })
-            EXPECT_TRUE(in_active_extract<components::scene_tag>(mgr, e));
+            EXPECT_TRUE(in_active_extract<const components::scene_tag>(mgr, e));
     }
 
     // Test 4: a self-inactive descendant stays inactive through adoption
@@ -1710,15 +1726,15 @@ TEST_F(EntitiesTests, SetParentFollowsScenePause)
         EXPECT_TRUE(mgr.is_active(root));
         EXPECT_FALSE(mgr.is_active(mid));
         EXPECT_FALSE(mgr.is_active(leaf));
-        EXPECT_TRUE(in_active_extract<components::scene_tag>(mgr, root));
-        EXPECT_FALSE(in_active_extract<components::scene_tag>(mgr, mid));
-        EXPECT_FALSE(in_active_extract<components::scene_tag>(mgr, leaf));
+        EXPECT_TRUE(in_active_extract<const components::scene_tag>(mgr, root));
+        EXPECT_FALSE(in_active_extract<const components::scene_tag>(mgr, mid));
+        EXPECT_FALSE(in_active_extract<const components::scene_tag>(mgr, leaf));
 
         mgr.activate(mid);
         EXPECT_TRUE(mgr.is_active(mid));
         EXPECT_TRUE(mgr.is_active(leaf));
-        EXPECT_TRUE(in_active_extract<components::scene_tag>(mgr, mid));
-        EXPECT_TRUE(in_active_extract<components::scene_tag>(mgr, leaf));
+        EXPECT_TRUE(in_active_extract<const components::scene_tag>(mgr, mid));
+        EXPECT_TRUE(in_active_extract<const components::scene_tag>(mgr, leaf));
     }
 
     // Test 5: a paused subtree adopted into another paused scene stays inactive
@@ -1736,7 +1752,7 @@ TEST_F(EntitiesTests, SetParentFollowsScenePause)
         EXPECT_FALSE(mgr.is_active(mid));
         EXPECT_FALSE(mgr.is_active(leaf));
         for (entity e : { root, mid, leaf })
-            EXPECT_FALSE(in_active_extract<components::scene_tag>(mgr, e));
+            EXPECT_FALSE(in_active_extract<const components::scene_tag>(mgr, e));
 
         mgr.remove_parent(root);
         EXPECT_FALSE(mgr.is_active(root));
@@ -1849,7 +1865,7 @@ TEST_F(EntitiesTests, SceneFreeze)
         EXPECT_EQ(sorted(entities_of(mgr.extract<position>())), sorted({ b, g }));
         EXPECT_EQ((sorted(entities_of(mgr.extract<position, velocity>()))), sorted({ b, g }));
         EXPECT_EQ((sorted(entities_of(mgr.extract_with_frozen<position, velocity>()))), sorted({ a, b, g }));
-        EXPECT_EQ(sorted(entities_of(mgr.extract<components::scene_tag>())), sorted({ b }));
+        EXPECT_EQ(sorted(entities_of(mgr.extract<const components::scene_tag>())), sorted({ b }));
 
         const entities &const_mgr = mgr;
         EXPECT_EQ(sorted(entities_of(const_mgr.extract<position>())), sorted({ b, g }));
@@ -2287,7 +2303,7 @@ TEST_F(EntitiesTests, AddComponentToInactiveEntity)
         mgr.set_parent(child, parent);
 
         bool found = false;
-        for (auto [ent, p] : mgr.extract<components::parent>())
+        for (auto [ent, p] : mgr.extract<const components::parent>())
             if (ent == child) found = true;
         EXPECT_FALSE(found);
 
@@ -2295,6 +2311,93 @@ TEST_F(EntitiesTests, AddComponentToInactiveEntity)
         EXPECT_TRUE(mgr.has_component<components::parent>(child));
         ASSERT_NE(mgr.get_component<components::parent>(child), nullptr);
         EXPECT_EQ(mgr.get_component<components::parent>(child)->handle, parent);
+    }
+}
+
+//==============================================================================
+//                        Read-Only Components
+//==============================================================================
+
+TEST_F(EntitiesTests, WorldTransformIsReadOnly)
+{
+    using components::world_transform;
+
+    static_assert(
+        std::is_same_v<decltype(mgr.get_component<world_transform>(entity::invalid())), const world_transform *>);
+    static_assert(
+        std::is_same_v<decltype(mgr.get_component<components::transform>(entity::invalid())), components::transform *>);
+    static_assert(allowed_access<const world_transform>);
+    static_assert(allowed_access<const world_transform &>);
+    static_assert(!allowed_access<world_transform>);
+    static_assert(!allowed_access<world_transform &>);
+    static_assert(allowed_access<components::transform>);
+
+    components::transform t;
+    t.position.x = 2.0f;
+    entity e = mgr.create(t);
+
+    // Test 1: for_each() and for_each_all() pass it as const
+    {
+        int visited = 0;
+        const auto check = [&visited, e](entity found, auto &world)
+        {
+            static_assert(std::is_same_v<decltype(world), const world_transform &>);
+            EXPECT_EQ(found, e);
+            EXPECT_NEAR(world.position().x, 2.0f, 1e-5f);
+            ++visited;
+        };
+        mgr.for_each<world_transform>(check);
+        mgr.for_each_all<world_transform>(check);
+        EXPECT_EQ(visited, 2);
+    }
+
+    // Test 2: extract() and extract_with_frozen() take it as const
+    {
+        EXPECT_EQ(test_utils::entities_of(mgr.extract<const world_transform>()), (std::vector<entity>{ e }));
+        EXPECT_EQ(test_utils::entities_of(mgr.extract_with_frozen<const world_transform>()),
+                  (std::vector<entity>{ e }));
+    }
+}
+
+TEST_F(EntitiesTests, EngineManagedComponentsAreReadOnly)
+{
+    using components::children;
+    using components::parent;
+    using components::scene_tag;
+
+    static_assert(std::is_same_v<decltype(mgr.get_component<parent>(entity::invalid())), const parent *>);
+    static_assert(std::is_same_v<decltype(mgr.get_component<children>(entity::invalid())), const children *>);
+    static_assert(std::is_same_v<decltype(mgr.get_component<scene_tag>(entity::invalid())), const scene_tag *>);
+    static_assert(!allowed_access<parent> && !allowed_access<parent &> && allowed_access<const parent>);
+    static_assert(!allowed_access<children> && !allowed_access<children &> && allowed_access<const children>);
+    static_assert(!allowed_access<scene_tag> && !allowed_access<scene_tag &> && allowed_access<const scene_tag>);
+
+    entity root = mgr.create(components::transform{}, scene_id{ 1 });
+    entity child = mgr.create();
+    mgr.set_parent(child, root);
+
+    // Test 1: for_each() and for_each_all() pass them as const
+    {
+        int visited = 0;
+        const auto check = [&visited](entity, auto &component)
+        {
+            static_assert(std::is_const_v<std::remove_reference_t<decltype(component)>>);
+            ++visited;
+        };
+        mgr.for_each<parent>(check);
+        mgr.for_each<children>(check);
+        mgr.for_each<scene_tag>(check);
+        mgr.for_each_all<parent>(check);
+        mgr.for_each_all<children>(check);
+        mgr.for_each_all<scene_tag>(check);
+        EXPECT_EQ(visited, 8); // one parent, one children and two scene_tags, seen twice
+    }
+
+    // Test 2: extract() and extract_with_frozen() take them as const
+    {
+        EXPECT_EQ(test_utils::entities_of(mgr.extract<const parent, const scene_tag>()),
+                  (std::vector<entity>{ child }));
+        EXPECT_EQ(test_utils::entities_of(mgr.extract_with_frozen<const children>()), (std::vector<entity>{ root }));
     }
 }
 
@@ -2396,5 +2499,98 @@ TEST_F(EntitiesTests, DeepHierarchyCascade)
         EXPECT_FALSE(mgr.valid(root));
         EXPECT_FALSE(mgr.valid(deepest));
         EXPECT_EQ(mgr.size(), 0u);
+    }
+}
+
+//==============================================================================
+//                        Mandatory World Transform
+//==============================================================================
+
+TEST_F(EntitiesTests, MandatoryWorldTransform)
+{
+    components::transform initial;
+    initial.position = glm::vec3(1.0f, 2.0f, 3.0f);
+    initial.rotation = glm::angleAxis(glm::radians(90.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    initial.scale = glm::vec3(2.0f, 3.0f, 4.0f);
+
+    // Test 1: create() adds it with the matrix of the initial transform
+    {
+        entity e = mgr.create(initial);
+
+        const auto *world = mgr.get_component<components::world_transform>(e);
+        ASSERT_NE(world, nullptr);
+        expect_mat4_near(world->model_matrix, initial.local_matrix());
+    }
+
+    // Test 2: an entity created into a paused scene gets it too, and starts inactive
+    {
+        mgr.set_scene_paused(scene_id::test_scene1, true);
+        entity e = mgr.create(initial, scene_id::test_scene1);
+
+        EXPECT_FALSE(mgr.is_active(e));
+        const auto *world = mgr.get_component<components::world_transform>(e);
+        ASSERT_NE(world, nullptr);
+        expect_mat4_near(world->model_matrix, initial.local_matrix());
+    }
+}
+
+//==============================================================================
+//                        Transform Pools Order
+//==============================================================================
+
+TEST_F(EntitiesTests, TransformPoolsKeepTheSameOrder)
+{
+    std::vector<entity> spawned;
+    for (int i = 0; i < 6; ++i)
+        spawned.push_back(mgr.create({}, scene_id::test_scene1));
+    entity global = mgr.create();
+
+    // Test 1: after spawn
+    {
+        expect_same_pool_order(mgr);
+    }
+
+    // Test 2: after destroy and id reuse
+    {
+        mgr.destroy(spawned[1]);
+        expect_same_pool_order(mgr);
+
+        spawned[1] = mgr.create({}, scene_id::test_scene1);
+        expect_same_pool_order(mgr);
+    }
+
+    // Test 3: after deactivate and activate
+    {
+        mgr.deactivate(spawned[0]);
+        mgr.deactivate(spawned[3]);
+        expect_same_pool_order(mgr);
+
+        mgr.activate(spawned[0]);
+        expect_same_pool_order(mgr);
+    }
+
+    // Test 4: after reparent, under an active and an inactive parent
+    {
+        mgr.set_parent(spawned[4], spawned[3]);
+        expect_same_pool_order(mgr);
+
+        mgr.set_parent(spawned[4], spawned[2]);
+        expect_same_pool_order(mgr);
+
+        mgr.remove_parent(spawned[4]);
+        expect_same_pool_order(mgr);
+    }
+
+    // Test 5: after scene pause, create into the paused scene, and resume
+    {
+        mgr.set_scene_paused(scene_id::test_scene1, true);
+        expect_same_pool_order(mgr);
+
+        mgr.create({}, scene_id::test_scene1);
+        mgr.destroy(global);
+        expect_same_pool_order(mgr);
+
+        mgr.set_scene_paused(scene_id::test_scene1, false);
+        expect_same_pool_order(mgr);
     }
 }

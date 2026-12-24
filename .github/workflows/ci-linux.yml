@@ -91,7 +91,7 @@ jobs:
         xvfb-run -a ./tests/gamecoe_tests | tee test_output.log
         # testcoe currently reports a skipped test as failed. Narrow this back to skips only
         # once testcoe distinguishes the two in its output.
-        if grep -qE 'Test Suite: (WindowTests|GameTests|GameMoveTests|GraphicsBufferTests|VertexArrayTests|ShaderTests|TextureTests)' test_output.log; then
+        if grep -qE 'Test Suite: (WindowTests|GameTests|GameMoveTests|GraphicsBufferTests|VertexArrayTests|ShaderTests|TextureTests|TransformSystemTests)' test_output.log; then
           echo "::error::A GL-dependent test suite failed or was skipped - GL context creation may have failed unexpectedly in CI"
           exit 1
         fi
@@ -106,7 +106,15 @@ jobs:
       uses: actions/checkout@v7
 
     - name: Check formatting
-      run: git ls-files '*.cpp' '*.hpp' ':!:external/' | xargs clang-format --dry-run -Werror
+      run: |
+        clang-format --version
+        mapfile -t files < <(git ls-files '*.cpp' '*.hpp' ':!:external/')
+        echo "Checking ${#files[@]} files"
+        if [ "${#files[@]}" -eq 0 ]; then
+          echo "::error::No files to check"
+          exit 1
+        fi
+        clang-format --dry-run -Werror "${files[@]}"
       shell: bash
 
   coverage:
@@ -166,7 +174,7 @@ jobs:
         set -o pipefail
         xvfb-run -a ./tests/gamecoe_tests | tee test_output.log
         # A skipped GL suite would quietly lower the numbers, so treat it as a failure like the test job does
-        if grep -qE 'Test Suite: (WindowTests|GameTests|GameMoveTests|GraphicsBufferTests|VertexArrayTests|ShaderTests|TextureTests)' test_output.log; then
+        if grep -qE 'Test Suite: (WindowTests|GameTests|GameMoveTests|GraphicsBufferTests|VertexArrayTests|ShaderTests|TextureTests|TransformSystemTests)' test_output.log; then
           echo "::error::A GL-dependent test suite failed or was skipped - GL context creation may have failed unexpectedly in CI"
           exit 1
         fi

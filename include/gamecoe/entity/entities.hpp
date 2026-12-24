@@ -2,6 +2,7 @@
 
 #include <gamecoe/component/scene_tag.hpp>
 #include <gamecoe/component/transform.hpp>
+#include <gamecoe/component/world_transform.hpp>
 #include <gamecoe/core/scene_id.hpp>
 #include <gamecoe/entity/component_pool.hpp>
 #include <gamecoe/entity/entity.hpp>
@@ -17,15 +18,32 @@
 
 namespace gamecoe
 {
+    class game;
+
     namespace components
     {
         struct parent;
         struct children;
     } // namespace components
 
+    namespace systems
+    {
+        void transform_system(game &g);
+    } // namespace systems
+
     // True for the hierarchy-managed relationship components - see entities::set_parent()/remove_parent()
     template <typename T>
     concept hierarchy_component = std::is_same_v<T, components::parent> || std::is_same_v<T, components::children>;
+
+    // Components only the engine writes. Everyone else gets them as const.
+    template <typename T>
+    concept read_only_component =
+        hierarchy_component<std::remove_cvref_t<T>> || std::is_same_v<std::remove_cvref_t<T>, components::scene_tag> ||
+        std::is_same_v<std::remove_cvref_t<T>, components::world_transform>;
+
+    // False for a read-only component asked for as non-const.
+    template <typename T>
+    concept allowed_access = !read_only_component<T> || std::is_const_v<std::remove_reference_t<T>>;
 
     class entities
     {
@@ -121,6 +139,8 @@ namespace gamecoe
                                  entity root,
                                  const std::optional<components::scene_tag> &target_tag);
 
+        friend void systems::transform_system(game &);
+
     public:
         // Returns static and unique id for component T
         template <typename T>
@@ -189,6 +209,9 @@ namespace gamecoe
         {
             static_assert(!std::is_same_v<T, components::transform>,
                           "entities::add_component(): transform is mandatory, added automatically by create()");
+            static_assert(!std::is_same_v<T, components::world_transform>,
+                          "entities::add_component(): world_transform is added by create() and written by "
+                          "transform_system");
             static_assert(
                 !hierarchy_component<T>,
                 "entities::add_component(): hierarchy components are managed - use entities::set_parent() instead");
@@ -218,6 +241,9 @@ namespace gamecoe
         {
             static_assert(!std::is_same_v<T, components::transform>,
                           "entities::remove_component(): transform is mandatory and cannot be removed");
+            static_assert(!std::is_same_v<T, components::world_transform>,
+                          "entities::remove_component(): world_transform is mandatory and written by "
+                          "transform_system");
             static_assert(!hierarchy_component<T>,
                           "entities::remove_component(): hierarchy components are managed - use "
                           "entities::remove_parent() instead");
@@ -231,8 +257,9 @@ namespace gamecoe
         }
 
         // Pointer may be invalidated by any add_component call (pool reallocation).
+        // Points to const for a read-only component.
         template <typename T>
-        [[nodiscard]] T *get_component(entity e)
+        [[nodiscard]] std::conditional_t<read_only_component<T>, const T, T> *get_component(entity e)
         {
             if (!has_component<T>(e)) return nullptr;
 
@@ -262,6 +289,8 @@ namespace gamecoe
             static_assert(
                 !std::is_same_v<std::decay_t<T>, components::transform>,
                 "entities::set_component(): transform is a built-in component, use entities::transform(e) directly");
+            static_assert(!std::is_same_v<std::decay_t<T>, components::world_transform>,
+                          "entities::set_component(): world_transform is written by transform_system, not settable");
 
             if (T *c = get_component<T>(e))
                 *c = std::forward<V>(value);
@@ -295,10 +324,13 @@ namespace gamecoe
         void remove_children(entity parent);
 
         // Active entities only, and not the ones in a frozen scene. for_each_all() visits everything.
+        // A read-only component reaches func as const, same in for_each_all().
         template <typename T, typename Func>
         void for_each(Func &&func)
         {
-            for_each_unfrozen(find_pool<T>(), func);
+            std::conditional_t<read_only_component<T>, const component_pool<T>, component_pool<T>> *pool =
+                find_pool<T>();
+            for_each_unfrozen(pool, func);
         }
 
         template <typename T, typename Func>
@@ -310,7 +342,8 @@ namespace gamecoe
         template <typename T, typename Func>
         void for_each_all(Func &&func)
         {
-            auto pool = find_pool<T>();
+            std::conditional_t<read_only_component<T>, const component_pool<T>, component_pool<T>> *pool =
+                find_pool<T>();
             if (pool) pool->for_each_all(std::forward<Func>(func));
         }
 
@@ -325,6 +358,10 @@ namespace gamecoe
         template <typename... Components>
         extraction<Components...> extract()
         {
+            static_assert((allowed_access<Components> && ...),
+                          "entities::extract(): parent, children, scene_tag and world_transform are read-only, "
+                          "ask for them as const");
+
             return extraction<Components...>(find_pool<std::remove_const_t<Components>>()...,
                                              find_pool<components::scene_tag>(), &m_frozen_scenes);
         }
@@ -341,6 +378,10 @@ namespace gamecoe
         template <typename... Components>
         extraction<Components...> extract_with_frozen()
         {
+            static_assert((allowed_access<Components> && ...),
+                          "entities::extract_with_frozen(): parent, children, scene_tag and world_transform are "
+                          "read-only, ask for them as const");
+
             return extraction<Components...>(find_pool<std::remove_const_t<Components>>()..., nullptr, nullptr);
         }
 

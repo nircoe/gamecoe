@@ -16,12 +16,14 @@ add_executable(gamecoe_tests
     entity/extraction_tests.cpp
     entity/command_buffer_tests.cpp
     component/transform_tests.cpp
+    component/world_transform_tests.cpp
     component/parent_child_tests.cpp
     component/scene_tag_tests.cpp
     component/shape_renderer_tests.cpp
     component/shape_collider_tests.cpp
     system/system_tests.cpp
     system/scheduler_tests.cpp
+    system/transform_system_tests.cpp
 )
 
 target_link_libraries(gamecoe_tests

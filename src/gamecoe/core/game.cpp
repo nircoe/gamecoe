@@ -1,5 +1,7 @@
+#include <gamecoe/component/parent_child.hpp>
 #include <gamecoe/core/game.hpp>
 #include <gamecoe/graphics/vertex_array.hpp>
+#include <gamecoe/system/transform_system.hpp>
 #include <gamecoe/utils/error_handler.hpp>
 #include <gamecoe/utils/paths.hpp>
 #include <gamecoe_config.hpp>
@@ -24,6 +26,8 @@ namespace gamecoe
 {
     namespace
     {
+        constexpr const char *TRANSFORM_SYSTEM_NAME = "transform_system";
+
         bool g_game_alive = false;
 
         void shutdown_subsystems(bool logcoe_up, bool glfw_up, bool soundcoe_up)
@@ -522,7 +526,7 @@ namespace gamecoe
         logcoe::info("game::freeze_scene(): froze scene \"" + to_string(id) + "\"");
         logcoe::debug("game::freeze_scene(): extract() and for_each() now skip the entities of scene \"" +
                       to_string(id) +
-                      "\", systems that must still process it (rendering, transform, camera) "
+                      "\", systems that must still process it (rendering, camera) "
                       "should use extract_with_frozen()");
     }
 
@@ -580,7 +584,7 @@ namespace gamecoe
         logcoe::info("game::freeze_all_except(): froze " + std::to_string(frozen_count) + " scene(s)");
         if (frozen_count > 0)
             logcoe::debug("game::freeze_all_except(): extract() and for_each() now skip the entities of those scenes, "
-                          "systems that must still process them (rendering, transform, camera) "
+                          "systems that must still process them (rendering, camera) "
                           "should use extract_with_frozen()");
     }
 
@@ -632,10 +636,13 @@ namespace gamecoe
         std::vector<systems::scheduler::hint> hints = std::move(m_system_hints);
 
         if (m_systems.empty())
-        {
-            logcoe::warning("game::prepare_to_play(): no systems registered, nothing will run each frame");
-            return;
-        }
+            logcoe::warning("game::prepare_to_play(): no systems registered, only the engine's own systems will run");
+
+        // Added last on purpose. When systems depend on each other the scheduler starts with the earliest one, so
+        // a system that aims with world_transform runs first and its change shows in the same frame.
+        m_systems.push_back(
+            systems::create<const components::transform, const components::parent, const components::children,
+                            components::world_transform>(TRANSFORM_SYSTEM_NAME, systems::transform_system));
 
         std::vector<systems::scheduler::node> nodes;
         nodes.reserve(m_systems.size());
@@ -664,6 +671,8 @@ namespace gamecoe
         GAMECOE_ASSERT_GUARD(!m_playing, "game::register_system(): system cannot be registered during game::play()");
         GAMECOE_ASSERT_GUARD(static_cast<bool>(entry_.func), "game::register_system(): system function is null");
         GAMECOE_ASSERT_GUARD(!entry_.name.empty(), "game::register_system(): system name is empty");
+        GAMECOE_ASSERT_GUARD(entry_.name != TRANSFORM_SYSTEM_NAME,
+                             "game::register_system(): \"transform_system\" is reserved for the engine");
 
         const bool duplicate = std::ranges::any_of(m_systems, [&entry_](const systems::entry &existing)
         { return existing.name == entry_.name; });

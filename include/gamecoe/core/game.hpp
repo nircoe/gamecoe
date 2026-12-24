@@ -2,6 +2,7 @@
 
 #include <gamecoe/component/scene_tag.hpp>
 #include <gamecoe/component/transform.hpp>
+#include <gamecoe/component/world_transform.hpp>
 #include <gamecoe/core/scene_id.hpp>
 #include <gamecoe/core/window.hpp>
 #include <gamecoe/entity/command_buffer.hpp>
@@ -159,7 +160,8 @@ namespace gamecoe
 
         // Systems run once per frame, ordered by what they read and write (writers before readers).
         // Two writers of the same component keep registration order. Unrelated systems have no promised order.
-        // Must be registered before play() starts. Names must be unique.
+        // Must be registered before play() starts. Names must be unique. "transform_system" is reserved, the engine
+        // adds its own when play() starts.
         template <typename... Components, typename Func>
         void register_system(std::string name, Func &&func);
 
@@ -173,6 +175,10 @@ namespace gamecoe
     template <typename... Components, typename Func>
     void game::register_system(std::string name, Func &&func)
     {
+        static_assert((allowed_access<Components> && ...),
+                      "game::register_system(): parent, children, scene_tag and world_transform are read-only, "
+                      "register them as const");
+
         GAMECOE_ASSERT_GUARD(m_window.has_value(), "game::register_system(): called on a moved-from game");
         add_system(systems::create<Components...>(std::move(name), std::forward<Func>(func)));
     }
@@ -184,6 +190,8 @@ namespace gamecoe
                       "game::create_entity(): scene_tag is stamped from the scene_id argument, don't pass one");
         static_assert((!std::is_same_v<std::decay_t<Comps>, components::transform> && ...),
                       "game::create_entity(): transform is a built-in component, use the initial_transform parameter");
+        static_assert((!std::is_same_v<std::decay_t<Comps>, components::world_transform> && ...),
+                      "game::create_entity(): world_transform is written by transform_system, don't pass one");
         static_assert((!hierarchy_component<std::decay_t<Comps>> && ...),
                       "game::create_entity(): hierarchy components are managed - use entities::set_parent() instead");
 
