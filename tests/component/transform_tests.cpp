@@ -312,4 +312,18 @@ TEST_F(TransformTests, LookAtWithParent)
 
         expect_quat_near(t.rotation, before);
     }
+
+    // Test 4: a wide flat parent brings up and the direction close in parent space, the child stays upright
+    {
+        const glm::mat4 parent = glm::scale(identity, glm::vec3(100.0f, 1.0f, 100.0f));
+        const glm::vec3 high_target(2.5f, 4.330127f, 0.0f); // 60 degrees above the horizon
+        t = {};
+
+        t.look_at(high_target, world_up, parent);
+
+        expect_looks_at(t, parent, high_target);
+        const glm::vec3 up = world_up_of(t, parent);
+        EXPECT_NEAR(glm::dot(up, glm::normalize(glm::cross(high_target, world_up))), 0.0f, 1e-4f);
+        EXPECT_GT(up.y, 0.0f);
+    }
 }

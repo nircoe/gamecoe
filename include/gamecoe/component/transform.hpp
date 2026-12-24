@@ -81,12 +81,19 @@ namespace gamecoe
                 const glm::mat3 to_parent = glm::inverse(parent_basis);
                 const glm::vec3 direction = glm::normalize(to_parent * to_target);
 
-                glm::vec3 up_hint(0.0f);
-                if (world_up != glm::vec3(0.0f)) up_hint = glm::normalize(to_parent * world_up);
-
-                // quatLookAt breaks when up is (almost) parallel to the direction.
-                const glm::vec3 side = glm::cross(up_hint, direction);
-                if (glm::dot(side, side) < 1e-4f)
+                // quatLookAt breaks when up is (almost) parallel to the direction. This is checked in world space,
+                // a stretched parent can squeeze two different vectors together.
+                const glm::vec3 world_side = glm::cross(glm::normalize(to_target), world_up);
+                glm::vec3 up_hint;
+                if (glm::dot(world_side, world_side) > 1e-4f * glm::dot(world_up, world_up))
+                {
+                    // The transpose takes the side vector to parent space and keeps it at a right angle to
+                    // direction. A flipped parent turns it around.
+                    glm::vec3 side = glm::transpose(parent_basis) * world_side;
+                    if (glm::determinant(parent_basis) < 0.0f) side = -side;
+                    up_hint = glm::normalize(glm::cross(side, direction));
+                }
+                else
                 {
                     const glm::vec3 a = glm::abs(direction);
                     if (a.x <= a.y && a.x <= a.z)

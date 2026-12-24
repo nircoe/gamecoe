@@ -1041,7 +1041,7 @@ TEST_F(EntitiesTests, SelfActiveCascade)
         EXPECT_FALSE(found_velocity);
 
         bool found_scene_tag = false;
-        for (auto [ent, tag] : mgr.extract<components::scene_tag>())
+        for (auto [ent, tag] : mgr.extract<const components::scene_tag>())
             if (ent == e) found_scene_tag = true;
         EXPECT_FALSE(found_scene_tag);
     }
@@ -1214,11 +1214,11 @@ TEST_F(EntitiesTests, CreateWithScene)
         EXPECT_FALSE(in_active_extract<components::transform>(mgr, during));
 
         bool in_active_tags = false, in_all_tags = false;
-        mgr.for_each<components::scene_tag>([&](entity e, components::scene_tag &)
+        mgr.for_each<components::scene_tag>([&](entity e, const components::scene_tag &)
         {
             if (e == during) in_active_tags = true;
         });
-        mgr.for_each_all<components::scene_tag>([&](entity e, components::scene_tag &)
+        mgr.for_each_all<components::scene_tag>([&](entity e, const components::scene_tag &)
         {
             if (e == during) in_all_tags = true;
         });
@@ -1373,7 +1373,7 @@ TEST_F(EntitiesTests, SetParentAdoptsSubtreeScene)
         EXPECT_FALSE(mgr.is_active(leaf));
 
         bool active_found_root = false, active_found_mid = false, active_found_leaf = false;
-        mgr.for_each<components::scene_tag>([&](entity e, components::scene_tag &)
+        mgr.for_each<components::scene_tag>([&](entity e, const components::scene_tag &)
         {
             if (e == root) active_found_root = true;
             if (e == mid) active_found_mid = true;
@@ -1384,7 +1384,7 @@ TEST_F(EntitiesTests, SetParentAdoptsSubtreeScene)
         EXPECT_FALSE(active_found_leaf);
 
         bool all_found_root = false, all_found_mid = false, all_found_leaf = false;
-        mgr.for_each_all<components::scene_tag>([&](entity e, components::scene_tag &)
+        mgr.for_each_all<components::scene_tag>([&](entity e, const components::scene_tag &)
         {
             if (e == root) all_found_root = true;
             if (e == mid) all_found_mid = true;
@@ -1459,24 +1459,24 @@ TEST_F(EntitiesTests, ScenePause)
         EXPECT_FALSE(mgr.is_active(c));
     }
 
-    // Test 3: a child in a paused scene stays inactive when its parent is deactivated and reactivated
+    // Test 3: in a paused scene, deactivating and reactivating a parent leaves it and its child inactive
     {
         mgr.clear();
         entity p = mgr.create({}, scene_id::test_scene1);
         entity c = mgr.create();
         mgr.set_parent(c, p);
-        mgr.get_component<components::scene_tag>(c)->id = scene_id::test_scene2;
 
-        mgr.set_scene_paused(scene_id::test_scene2, true);
+        mgr.set_scene_paused(scene_id::test_scene1, true);
         EXPECT_FALSE(mgr.is_active(c));
 
         mgr.deactivate(p);
         mgr.activate(p);
 
-        EXPECT_TRUE(mgr.is_active(p));
+        EXPECT_FALSE(mgr.is_active(p));
         EXPECT_FALSE(mgr.is_active(c));
 
-        mgr.set_scene_paused(scene_id::test_scene2, false);
+        mgr.set_scene_paused(scene_id::test_scene1, false);
+        EXPECT_TRUE(mgr.is_active(p));
         EXPECT_TRUE(mgr.is_active(c));
     }
 
@@ -1652,9 +1652,9 @@ TEST_F(EntitiesTests, SetParentFollowsScenePause)
         EXPECT_TRUE(mgr.is_active(leaf));
 
         EXPECT_TRUE(in_active_extract<position>(mgr, leaf));
-        EXPECT_TRUE(in_active_extract<components::parent>(mgr, mid));
+        EXPECT_TRUE(in_active_extract<const components::parent>(mgr, mid));
         for (entity e : { root, mid, leaf })
-            EXPECT_TRUE(in_active_extract<components::scene_tag>(mgr, e));
+            EXPECT_TRUE(in_active_extract<const components::scene_tag>(mgr, e));
 
         mgr.remove_parent(root);
         EXPECT_TRUE(mgr.is_active(root));
@@ -1698,7 +1698,7 @@ TEST_F(EntitiesTests, SetParentFollowsScenePause)
 
         EXPECT_FALSE(in_active_extract<position>(mgr, leaf));
         for (entity e : { root, mid, leaf })
-            EXPECT_FALSE(in_active_extract<components::scene_tag>(mgr, e));
+            EXPECT_FALSE(in_active_extract<const components::scene_tag>(mgr, e));
 
         mgr.remove_parent(root);
         EXPECT_FALSE(mgr.is_active(root));
@@ -1709,7 +1709,7 @@ TEST_F(EntitiesTests, SetParentFollowsScenePause)
         EXPECT_TRUE(mgr.is_active(mid));
         EXPECT_TRUE(mgr.is_active(leaf));
         for (entity e : { root, mid, leaf })
-            EXPECT_TRUE(in_active_extract<components::scene_tag>(mgr, e));
+            EXPECT_TRUE(in_active_extract<const components::scene_tag>(mgr, e));
     }
 
     // Test 4: a self-inactive descendant stays inactive through adoption
@@ -1726,15 +1726,15 @@ TEST_F(EntitiesTests, SetParentFollowsScenePause)
         EXPECT_TRUE(mgr.is_active(root));
         EXPECT_FALSE(mgr.is_active(mid));
         EXPECT_FALSE(mgr.is_active(leaf));
-        EXPECT_TRUE(in_active_extract<components::scene_tag>(mgr, root));
-        EXPECT_FALSE(in_active_extract<components::scene_tag>(mgr, mid));
-        EXPECT_FALSE(in_active_extract<components::scene_tag>(mgr, leaf));
+        EXPECT_TRUE(in_active_extract<const components::scene_tag>(mgr, root));
+        EXPECT_FALSE(in_active_extract<const components::scene_tag>(mgr, mid));
+        EXPECT_FALSE(in_active_extract<const components::scene_tag>(mgr, leaf));
 
         mgr.activate(mid);
         EXPECT_TRUE(mgr.is_active(mid));
         EXPECT_TRUE(mgr.is_active(leaf));
-        EXPECT_TRUE(in_active_extract<components::scene_tag>(mgr, mid));
-        EXPECT_TRUE(in_active_extract<components::scene_tag>(mgr, leaf));
+        EXPECT_TRUE(in_active_extract<const components::scene_tag>(mgr, mid));
+        EXPECT_TRUE(in_active_extract<const components::scene_tag>(mgr, leaf));
     }
 
     // Test 5: a paused subtree adopted into another paused scene stays inactive
@@ -1752,7 +1752,7 @@ TEST_F(EntitiesTests, SetParentFollowsScenePause)
         EXPECT_FALSE(mgr.is_active(mid));
         EXPECT_FALSE(mgr.is_active(leaf));
         for (entity e : { root, mid, leaf })
-            EXPECT_FALSE(in_active_extract<components::scene_tag>(mgr, e));
+            EXPECT_FALSE(in_active_extract<const components::scene_tag>(mgr, e));
 
         mgr.remove_parent(root);
         EXPECT_FALSE(mgr.is_active(root));
@@ -1865,7 +1865,7 @@ TEST_F(EntitiesTests, SceneFreeze)
         EXPECT_EQ(sorted(entities_of(mgr.extract<position>())), sorted({ b, g }));
         EXPECT_EQ((sorted(entities_of(mgr.extract<position, velocity>()))), sorted({ b, g }));
         EXPECT_EQ((sorted(entities_of(mgr.extract_with_frozen<position, velocity>()))), sorted({ a, b, g }));
-        EXPECT_EQ(sorted(entities_of(mgr.extract<components::scene_tag>())), sorted({ b }));
+        EXPECT_EQ(sorted(entities_of(mgr.extract<const components::scene_tag>())), sorted({ b }));
 
         const entities &const_mgr = mgr;
         EXPECT_EQ(sorted(entities_of(const_mgr.extract<position>())), sorted({ b, g }));
@@ -2303,7 +2303,7 @@ TEST_F(EntitiesTests, AddComponentToInactiveEntity)
         mgr.set_parent(child, parent);
 
         bool found = false;
-        for (auto [ent, p] : mgr.extract<components::parent>())
+        for (auto [ent, p] : mgr.extract<const components::parent>())
             if (ent == child) found = true;
         EXPECT_FALSE(found);
 
@@ -2315,7 +2315,7 @@ TEST_F(EntitiesTests, AddComponentToInactiveEntity)
 }
 
 //==============================================================================
-//                        Deep Hierarchy Cascade (iterative worklist, not recursion)
+//                        Read-Only Components
 //==============================================================================
 
 TEST_F(EntitiesTests, WorldTransformIsReadOnly)
@@ -2358,6 +2358,52 @@ TEST_F(EntitiesTests, WorldTransformIsReadOnly)
                   (std::vector<entity>{ e }));
     }
 }
+
+TEST_F(EntitiesTests, EngineManagedComponentsAreReadOnly)
+{
+    using components::children;
+    using components::parent;
+    using components::scene_tag;
+
+    static_assert(std::is_same_v<decltype(mgr.get_component<parent>(entity::invalid())), const parent *>);
+    static_assert(std::is_same_v<decltype(mgr.get_component<children>(entity::invalid())), const children *>);
+    static_assert(std::is_same_v<decltype(mgr.get_component<scene_tag>(entity::invalid())), const scene_tag *>);
+    static_assert(!allowed_access<parent> && !allowed_access<parent &> && allowed_access<const parent>);
+    static_assert(!allowed_access<children> && !allowed_access<children &> && allowed_access<const children>);
+    static_assert(!allowed_access<scene_tag> && !allowed_access<scene_tag &> && allowed_access<const scene_tag>);
+
+    entity root = mgr.create(components::transform{}, scene_id{ 1 });
+    entity child = mgr.create();
+    mgr.set_parent(child, root);
+
+    // Test 1: for_each() and for_each_all() pass them as const
+    {
+        int visited = 0;
+        const auto check = [&visited](entity, auto &component)
+        {
+            static_assert(std::is_const_v<std::remove_reference_t<decltype(component)>>);
+            ++visited;
+        };
+        mgr.for_each<parent>(check);
+        mgr.for_each<children>(check);
+        mgr.for_each<scene_tag>(check);
+        mgr.for_each_all<parent>(check);
+        mgr.for_each_all<children>(check);
+        mgr.for_each_all<scene_tag>(check);
+        EXPECT_EQ(visited, 8); // one parent, one children and two scene_tags, seen twice
+    }
+
+    // Test 2: extract() and extract_with_frozen() take them as const
+    {
+        EXPECT_EQ(test_utils::entities_of(mgr.extract<const parent, const scene_tag>()),
+                  (std::vector<entity>{ child }));
+        EXPECT_EQ(test_utils::entities_of(mgr.extract_with_frozen<const children>()), (std::vector<entity>{ root }));
+    }
+}
+
+//==============================================================================
+//                        Deep Hierarchy Cascade (iterative worklist, not recursion)
+//==============================================================================
 
 TEST_F(EntitiesTests, DeepHierarchyCascade)
 {

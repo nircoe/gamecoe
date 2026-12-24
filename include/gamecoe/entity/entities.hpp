@@ -37,7 +37,9 @@ namespace gamecoe
 
     // Components only the engine writes. Everyone else gets them as const.
     template <typename T>
-    concept read_only_component = std::is_same_v<std::remove_cvref_t<T>, components::world_transform>;
+    concept read_only_component =
+        hierarchy_component<std::remove_cvref_t<T>> || std::is_same_v<std::remove_cvref_t<T>, components::scene_tag> ||
+        std::is_same_v<std::remove_cvref_t<T>, components::world_transform>;
 
     // False for a read-only component asked for as non-const.
     template <typename T>
@@ -255,7 +257,7 @@ namespace gamecoe
         }
 
         // Pointer may be invalidated by any add_component call (pool reallocation).
-        // Points to const for a read-only component (world_transform).
+        // Points to const for a read-only component.
         template <typename T>
         [[nodiscard]] std::conditional_t<read_only_component<T>, const T, T> *get_component(entity e)
         {
@@ -322,7 +324,7 @@ namespace gamecoe
         void remove_children(entity parent);
 
         // Active entities only, and not the ones in a frozen scene. for_each_all() visits everything.
-        // A read-only component (world_transform) reaches func as const, same in for_each_all().
+        // A read-only component reaches func as const, same in for_each_all().
         template <typename T, typename Func>
         void for_each(Func &&func)
         {
@@ -364,7 +366,8 @@ namespace gamecoe
         extraction<Components...> extract()
         {
             static_assert((allowed_access<Components> && ...),
-                          "entities::extract(): world_transform is read-only, ask for const world_transform");
+                          "entities::extract(): parent, children, scene_tag and world_transform are read-only, "
+                          "ask for them as const");
 
             return extraction<Components...>(find_pool<std::remove_const_t<Components>>()...,
                                              find_pool<components::scene_tag>(), &m_frozen_scenes);
@@ -383,8 +386,8 @@ namespace gamecoe
         extraction<Components...> extract_with_frozen()
         {
             static_assert((allowed_access<Components> && ...),
-                          "entities::extract_with_frozen(): world_transform is read-only, ask for const "
-                          "world_transform");
+                          "entities::extract_with_frozen(): parent, children, scene_tag and world_transform are "
+                          "read-only, ask for them as const");
 
             return extraction<Components...>(find_pool<std::remove_const_t<Components>>()..., nullptr, nullptr);
         }

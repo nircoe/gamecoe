@@ -176,7 +176,8 @@ namespace gamecoe
     void game::register_system(std::string name, Func &&func)
     {
         static_assert((allowed_access<Components> && ...),
-                      "game::register_system(): world_transform is read-only, register it as const world_transform");
+                      "game::register_system(): parent, children, scene_tag and world_transform are read-only, "
+                      "register them as const");
 
         GAMECOE_ASSERT_GUARD(m_window.has_value(), "game::register_system(): called on a moved-from game");
         add_system(systems::create<Components...>(std::move(name), std::forward<Func>(func)));
