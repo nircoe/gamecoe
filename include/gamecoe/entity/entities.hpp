@@ -2,6 +2,7 @@
 
 #include <gamecoe/component/scene_tag.hpp>
 #include <gamecoe/component/transform.hpp>
+#include <gamecoe/component/world_transform.hpp>
 #include <gamecoe/core/scene_id.hpp>
 #include <gamecoe/entity/component_pool.hpp>
 #include <gamecoe/entity/entity.hpp>
@@ -189,6 +190,9 @@ namespace gamecoe
         {
             static_assert(!std::is_same_v<T, components::transform>,
                           "entities::add_component(): transform is mandatory, added automatically by create()");
+            static_assert(!std::is_same_v<T, components::world_transform>,
+                          "entities::add_component(): world_transform is added by create() and written by "
+                          "transform_system");
             static_assert(
                 !hierarchy_component<T>,
                 "entities::add_component(): hierarchy components are managed - use entities::set_parent() instead");
@@ -218,6 +222,9 @@ namespace gamecoe
         {
             static_assert(!std::is_same_v<T, components::transform>,
                           "entities::remove_component(): transform is mandatory and cannot be removed");
+            static_assert(!std::is_same_v<T, components::world_transform>,
+                          "entities::remove_component(): world_transform is mandatory and written by "
+                          "transform_system");
             static_assert(!hierarchy_component<T>,
                           "entities::remove_component(): hierarchy components are managed - use "
                           "entities::remove_parent() instead");
@@ -262,6 +269,8 @@ namespace gamecoe
             static_assert(
                 !std::is_same_v<std::decay_t<T>, components::transform>,
                 "entities::set_component(): transform is a built-in component, use entities::transform(e) directly");
+            static_assert(!std::is_same_v<std::decay_t<T>, components::world_transform>,
+                          "entities::set_component(): world_transform is written by transform_system, not settable");
 
             if (T *c = get_component<T>(e))
                 *c = std::forward<V>(value);

@@ -2,6 +2,7 @@
 
 #include <gamecoe/component/scene_tag.hpp>
 #include <gamecoe/component/transform.hpp>
+#include <gamecoe/component/world_transform.hpp>
 #include <gamecoe/core/scene_id.hpp>
 #include <gamecoe/core/window.hpp>
 #include <gamecoe/entity/command_buffer.hpp>
@@ -184,6 +185,8 @@ namespace gamecoe
                       "game::create_entity(): scene_tag is stamped from the scene_id argument, don't pass one");
         static_assert((!std::is_same_v<std::decay_t<Comps>, components::transform> && ...),
                       "game::create_entity(): transform is a built-in component, use the initial_transform parameter");
+        static_assert((!std::is_same_v<std::decay_t<Comps>, components::world_transform> && ...),
+                      "game::create_entity(): world_transform is written by transform_system, don't pass one");
         static_assert((!hierarchy_component<std::decay_t<Comps>> && ...),
                       "game::create_entity(): hierarchy components are managed - use entities::set_parent() instead");
 

@@ -3,10 +3,21 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
+#include <cmath>
 #include <type_traits>
 
 namespace gamecoe
 {
+    namespace detail
+    {
+        // The limit is relative to the column lengths, so a very small but valid scale still passes.
+        [[nodiscard]] inline bool is_invertible(const glm::mat3 &m) noexcept
+        {
+            const float lengths = glm::length(m[0]) * glm::length(m[1]) * glm::length(m[2]);
+            return std::abs(glm::determinant(m)) > 1e-6f * lengths;
+        }
+    } // namespace detail
+
     namespace components
     {
         struct transform
@@ -52,6 +63,41 @@ namespace gamecoe
             void rotate_around(glm::vec3 axis, float angle)
             {
                 rotation = rotation * glm::angleAxis(angle, glm::normalize(axis));
+            }
+
+            // target and world_up are in world space. A child entity must pass its parent's model_matrix,
+            // the default is only right without a parent.
+            // A negative own scale.z turns the world forward the other way.
+            void look_at(glm::vec3 target,
+                         glm::vec3 world_up = { 0.0f, 1.0f, 0.0f },
+                         const glm::mat4 &parent_model = glm::mat4(1.0f))
+            {
+                const glm::mat3 parent_basis(parent_model);
+                if (!detail::is_invertible(parent_basis)) return;
+
+                const glm::vec3 to_target = target - glm::vec3(parent_model * glm::vec4(position, 1.0f));
+                if (glm::dot(to_target, to_target) < 1e-12f) return;
+
+                const glm::mat3 to_parent = glm::inverse(parent_basis);
+                const glm::vec3 direction = glm::normalize(to_parent * to_target);
+
+                glm::vec3 up_hint(0.0f);
+                if (world_up != glm::vec3(0.0f)) up_hint = glm::normalize(to_parent * world_up);
+
+                // quatLookAt breaks when up is (almost) parallel to the direction.
+                const glm::vec3 side = glm::cross(up_hint, direction);
+                if (glm::dot(side, side) < 1e-4f)
+                {
+                    const glm::vec3 a = glm::abs(direction);
+                    if (a.x <= a.y && a.x <= a.z)
+                        up_hint = { 1.0f, 0.0f, 0.0f };
+                    else if (a.y <= a.z)
+                        up_hint = { 0.0f, 1.0f, 0.0f };
+                    else
+                        up_hint = { 0.0f, 0.0f, 1.0f };
+                }
+
+                rotation = glm::quatLookAt(direction, up_hint);
             }
         };
 

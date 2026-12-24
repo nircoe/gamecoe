@@ -1,9 +1,12 @@
 #include <gamecoe/component/parent_child.hpp>
 #include <gamecoe/component/scene_tag.hpp>
 #include <gamecoe/component/transform.hpp>
+#include <gamecoe/component/world_transform.hpp>
 #include <gamecoe/entity/entities.hpp>
 #include <support/scene_id.hpp>
 #include <support/test_utils.hpp>
+#include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
 #include <gtest/gtest.h>
 #include <array>
 #include <cstddef>
@@ -58,6 +61,19 @@ namespace
         m.set_parent(mid, root);
         m.set_parent(leaf, mid);
         return { root, mid, leaf };
+    }
+
+    template <typename T>
+    std::vector<entity> pool_order(const entities &m)
+    {
+        std::vector<entity> order;
+        m.for_each_all<T>([&order](entity e, const T &) { order.push_back(e); });
+        return order;
+    }
+
+    void expect_same_pool_order(const entities &m)
+    {
+        EXPECT_EQ(pool_order<components::transform>(m), pool_order<components::world_transform>(m));
     }
 } // namespace
 
@@ -2396,5 +2412,98 @@ TEST_F(EntitiesTests, DeepHierarchyCascade)
         EXPECT_FALSE(mgr.valid(root));
         EXPECT_FALSE(mgr.valid(deepest));
         EXPECT_EQ(mgr.size(), 0u);
+    }
+}
+
+//==============================================================================
+//                        Mandatory World Transform
+//==============================================================================
+
+TEST_F(EntitiesTests, MandatoryWorldTransform)
+{
+    components::transform initial;
+    initial.position = glm::vec3(1.0f, 2.0f, 3.0f);
+    initial.rotation = glm::angleAxis(glm::radians(90.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    initial.scale = glm::vec3(2.0f, 3.0f, 4.0f);
+
+    // Test 1: create() adds it with the matrix of the initial transform
+    {
+        entity e = mgr.create(initial);
+
+        const auto *world = mgr.get_component<components::world_transform>(e);
+        ASSERT_NE(world, nullptr);
+        expect_mat4_near(world->model_matrix, initial.local_matrix());
+    }
+
+    // Test 2: an entity created into a paused scene gets it too, and starts inactive
+    {
+        mgr.set_scene_paused(scene_id::test_scene1, true);
+        entity e = mgr.create(initial, scene_id::test_scene1);
+
+        EXPECT_FALSE(mgr.is_active(e));
+        const auto *world = mgr.get_component<components::world_transform>(e);
+        ASSERT_NE(world, nullptr);
+        expect_mat4_near(world->model_matrix, initial.local_matrix());
+    }
+}
+
+//==============================================================================
+//                        Transform Pools Order
+//==============================================================================
+
+TEST_F(EntitiesTests, TransformPoolsKeepTheSameOrder)
+{
+    std::vector<entity> spawned;
+    for (int i = 0; i < 6; ++i)
+        spawned.push_back(mgr.create({}, scene_id::test_scene1));
+    entity global = mgr.create();
+
+    // Test 1: after spawn
+    {
+        expect_same_pool_order(mgr);
+    }
+
+    // Test 2: after destroy and id reuse
+    {
+        mgr.destroy(spawned[1]);
+        expect_same_pool_order(mgr);
+
+        spawned[1] = mgr.create({}, scene_id::test_scene1);
+        expect_same_pool_order(mgr);
+    }
+
+    // Test 3: after deactivate and activate
+    {
+        mgr.deactivate(spawned[0]);
+        mgr.deactivate(spawned[3]);
+        expect_same_pool_order(mgr);
+
+        mgr.activate(spawned[0]);
+        expect_same_pool_order(mgr);
+    }
+
+    // Test 4: after reparent, under an active and an inactive parent
+    {
+        mgr.set_parent(spawned[4], spawned[3]);
+        expect_same_pool_order(mgr);
+
+        mgr.set_parent(spawned[4], spawned[2]);
+        expect_same_pool_order(mgr);
+
+        mgr.remove_parent(spawned[4]);
+        expect_same_pool_order(mgr);
+    }
+
+    // Test 5: after scene pause, create into the paused scene, and resume
+    {
+        mgr.set_scene_paused(scene_id::test_scene1, true);
+        expect_same_pool_order(mgr);
+
+        mgr.create({}, scene_id::test_scene1);
+        mgr.destroy(global);
+        expect_same_pool_order(mgr);
+
+        mgr.set_scene_paused(scene_id::test_scene1, false);
+        expect_same_pool_order(mgr);
     }
 }

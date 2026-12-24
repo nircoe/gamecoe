@@ -1,8 +1,10 @@
 #include <gamecoe/component/parent_child.hpp>
 #include <gamecoe/component/scene_tag.hpp>
 #include <gamecoe/component/transform.hpp>
+#include <gamecoe/component/world_transform.hpp>
 #include <gamecoe/entity/entities.hpp>
 #include <gamecoe_config.hpp>
+#include <glm/glm.hpp>
 #include <algorithm>
 #include <cstddef>
 #include <optional>
@@ -42,7 +44,9 @@ namespace gamecoe
 
         entity e = entity::create(id, generation);
         const bool active = !(in_scene && is_scene_paused(*in_scene));
+        const glm::mat4 model_matrix = initial_transform.local_matrix();
         get_pool<components::transform>()->add(e, active, std::move(initial_transform));
+        get_pool<components::world_transform>()->add(e, active, components::world_transform{ model_matrix });
         if (in_scene) get_pool<components::scene_tag>()->add(e, active, components::scene_tag{ *in_scene });
 
         return e;

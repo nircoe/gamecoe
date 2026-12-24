@@ -106,7 +106,15 @@ jobs:
       uses: actions/checkout@v7
 
     - name: Check formatting
-      run: git ls-files '*.cpp' '*.hpp' ':!:external/' | xargs clang-format --dry-run -Werror
+      run: |
+        clang-format --version
+        mapfile -t files < <(git ls-files '*.cpp' '*.hpp' ':!:external/')
+        echo "Checking ${#files[@]} files"
+        if [ "${#files[@]}" -eq 0 ]; then
+          echo "::error::No files to check"
+          exit 1
+        fi
+        clang-format --dry-run -Werror "${files[@]}"
       shell: bash
 
   coverage:

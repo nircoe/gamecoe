@@ -29,6 +29,7 @@ int print_help()
     std::cout << "  ExtractionTests          - Extraction system tests" << std::endl;
     std::cout << "  CommandBufferTests       - Command buffer tests" << std::endl;
     std::cout << "  TransformTests           - Transform component tests" << std::endl;
+    std::cout << "  WorldTransformTests      - World transform component tests" << std::endl;
     std::cout << "  ParentTests              - Parent component tests" << std::endl;
     std::cout << "  ChildrenTests            - Children component tests" << std::endl;
     std::cout << "  SceneTagTests            - Scene tag component tests" << std::endl;
@@ -54,7 +55,8 @@ int main(int argc, char **argv)
     std::cout << "Testing Graphics Module: buffer, vertex_array, shader, texture" << std::endl;
     std::cout << "Testing Entity Module: entity, sparse_set, component_pool, entities, extraction, command_buffer"
               << std::endl;
-    std::cout << "Testing Component Module: transform, parent, children, scene_tag, shape_renderer, shape_collider"
+    std::cout << "Testing Component Module: transform, world_transform, parent, children, scene_tag, shape_renderer, "
+                 "shape_collider"
               << std::endl;
     std::cout << "Testing System Module: systems::entry, systems::create, systems::scheduler" << std::endl;
     std::cout << std::endl;
