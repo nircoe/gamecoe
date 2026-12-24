@@ -328,10 +328,9 @@ namespace gamecoe
         template <typename T, typename Func>
         void for_each(Func &&func)
         {
-            if constexpr (read_only_component<T>)
-                std::as_const(*this).template for_each<T>(std::forward<Func>(func));
-            else
-                for_each_unfrozen(find_pool<T>(), func);
+            std::conditional_t<read_only_component<T>, const component_pool<T>, component_pool<T>> *pool =
+                find_pool<T>();
+            for_each_unfrozen(pool, func);
         }
 
         template <typename T, typename Func>
@@ -343,15 +342,9 @@ namespace gamecoe
         template <typename T, typename Func>
         void for_each_all(Func &&func)
         {
-            if constexpr (read_only_component<T>)
-            {
-                std::as_const(*this).template for_each_all<T>(std::forward<Func>(func));
-            }
-            else
-            {
-                auto pool = find_pool<T>();
-                if (pool) pool->for_each_all(std::forward<Func>(func));
-            }
+            std::conditional_t<read_only_component<T>, const component_pool<T>, component_pool<T>> *pool =
+                find_pool<T>();
+            if (pool) pool->for_each_all(std::forward<Func>(func));
         }
 
         template <typename T, typename Func>
