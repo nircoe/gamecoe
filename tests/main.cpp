@@ -16,6 +16,7 @@ int print_help()
     std::cout << "  ColorcoeTests            - Color hex decoding tests" << std::endl;
     std::cout << "  PathsTests               - Executable path resolution tests" << std::endl;
     std::cout << "  FrustumTests             - Frustum planes and sphere test" << std::endl;
+    std::cout << "  CollisionTests           - 2D shape contact tests" << std::endl;
     std::cout << "  WindowTests              - Window class tests" << std::endl;
     std::cout << "  GameTests                - Game class tests" << std::endl;
     std::cout << "  GameMoveTests            - Game move tests" << std::endl;
@@ -57,7 +58,7 @@ int main(int argc, char **argv)
     std::cout << std::endl;
     std::cout << "Comprehensive testing for gamecoe." << std::endl;
     std::cout << "Testing Core Module: window, game" << std::endl;
-    std::cout << "Testing Utils Module: paths, frustum" << std::endl;
+    std::cout << "Testing Utils Module: paths, frustum, collision" << std::endl;
     std::cout << "Testing Graphics Module: buffer, vertex_array, shader, texture" << std::endl;
     std::cout << "Testing Entity Module: entity, sparse_set, component_pool, entities, extraction, command_buffer"
               << std::endl;
