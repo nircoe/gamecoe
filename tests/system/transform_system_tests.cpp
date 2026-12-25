@@ -78,6 +78,7 @@ TEST_F(TransformSystemTests, HierarchyWalk)
 {
     // Test 1: no entities yet
     {
+        g->entities().clear();
         update();
         EXPECT_EQ(g->entities().size(), 0u);
     }

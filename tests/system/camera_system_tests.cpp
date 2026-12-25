@@ -485,6 +485,83 @@ TEST_F(CameraSystemTests, InvalidFromTheStart)
 }
 
 //==============================================================================
+//                        Engine Registration
+//==============================================================================
+
+TEST_F(CameraSystemTests, EngineRunsAfterTransformSystem)
+{
+    entity e = spawn(at(1.0f));
+    g->register_system<components::camera>("zoom", [e](game &game_)
+    { game_.entities().get_component<components::camera>(e)->fov = 1.0f; });
+    g->register_system<components::transform>("move",
+                                              [e](game &game_) { game_.entities().transform(e)->position.x = 5.0f; });
+
+    test_run_systems(*g);
+
+    EXPECT_NEAR(matrices(e).view[3].x, -5.0f, 1e-5f);
+    expect_mat4_near(matrices(e).projection, glm::perspective(1.0f, window_aspect(), 0.1f, 100.0f));
+}
+
+TEST_F(CameraSystemTests, MouseAimingRunsBeforeTheCamera)
+{
+    entity e = spawn(at(1.0f));
+    update();
+
+    float seen_by_aim = 0.0f;
+    g->register_system<const components::camera_matrices, components::transform>("aim", [&, e](game &game_)
+    {
+        seen_by_aim = game_.entities().get_component<components::camera_matrices>(e)->view[3].x;
+        game_.entities().transform(e)->position.x = 5.0f;
+    });
+
+    test_run_systems(*g);
+
+    EXPECT_NEAR(seen_by_aim, -1.0f, 1e-5f);
+    EXPECT_NEAR(matrices(e).view[3].x, -5.0f, 1e-5f);
+}
+
+TEST_F(CameraSystemTests, ShakeAfterCameraSystemKeepsItsChange)
+{
+    entity e = spawn(at(1.0f));
+    g->register_system<components::camera_matrices>("shake", [e](game &game_)
+    { game_.entities().get_component<components::camera_matrices>(e)->view[3].x += 0.5f; });
+    g->run_before("camera_system", "shake");
+
+    test_run_systems(*g);
+
+    EXPECT_NEAR(matrices(e).view[3].x, -0.5f, 1e-5f);
+}
+
+TEST_F(CameraSystemTests, CustomCameraCanBeActive)
+{
+    const components::camera_matrices custom{ glm::mat4(2.0f), glm::mat4(3.0f), { 0.1f, 0.2f, 0.3f, 0.4f } };
+
+    // Test 1: only camera_matrices
+    entity fresh = g->entities().create(at(1.0f));
+    g->entities().add_component<components::camera_matrices>(fresh);
+
+    // Test 2: an engine camera turned into a custom one
+    entity converted = spawn(at(1.0f));
+    g->entities().remove_component<components::camera>(converted);
+    g->entities().add_component<components::camera_matrices>(converted);
+
+    g->register_system<components::camera_matrices>("custom", [=](game &game_)
+    {
+        for (entity e : { fresh, converted })
+            *game_.entities().get_component<components::camera_matrices>(e) = custom;
+    });
+
+    test_run_systems(*g);
+
+    for (entity e : { fresh, converted })
+    {
+        expect_matrices_near(matrices(e), custom);
+        g->set_active_camera(e);
+        EXPECT_EQ(g->active_camera(), e);
+    }
+}
+
+//==============================================================================
 //                        Moved-From Game
 //==============================================================================
 
