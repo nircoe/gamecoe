@@ -175,6 +175,157 @@ TEST_F(CollisionTests, Touching)
 }
 
 //==============================================================================
+//                        Circles
+//==============================================================================
+
+TEST_F(CollisionTests, CircleCircle)
+{
+    // Test 1: overlap, both orders
+    {
+        const components::transform other = placed_at({ 1.5f, 0.0f }, { 2.0f, 2.0f });
+
+        expect_exact(contact_of(shape::circle, unit, shape::circle, other), { -1.0f, 0.0f }, 0.5f);
+        expect_exact(contact_of(shape::circle, other, shape::circle, unit), { 1.0f, 0.0f }, 0.5f);
+    }
+
+    // Test 2: touching, both orders
+    {
+        const components::transform other = placed_at({ 2.0f, 0.0f }, { 2.0f, 2.0f });
+
+        expect_exact(contact_of(shape::circle, unit, shape::circle, other), { -1.0f, 0.0f }, 0.0f);
+        expect_exact(contact_of(shape::circle, other, shape::circle, unit), { 1.0f, 0.0f }, 0.0f);
+    }
+
+    // Test 3: far apart, both orders
+    {
+        const components::transform other = placed_at({ 10.0f, 0.0f }, { 2.0f, 2.0f });
+
+        EXPECT_FALSE(contact_of(shape::circle, unit, shape::circle, other).has_value());
+        EXPECT_FALSE(contact_of(shape::circle, other, shape::circle, unit).has_value());
+    }
+
+    // Test 4: the same center pushes a along +x in both orders
+    {
+        const components::transform small = placed_at({ 0.0f, 0.0f });
+
+        expect_exact(contact_of(shape::circle, unit, shape::circle, small), { 1.0f, 0.0f }, 1.5f);
+        expect_exact(contact_of(shape::circle, small, shape::circle, unit), { 1.0f, 0.0f }, 1.5f);
+    }
+}
+
+TEST_F(CollisionTests, CircleRectangle)
+{
+    // Test 1: overlap, both orders
+    {
+        const components::transform other = placed_at({ 1.5f, 0.0f }, { 2.0f, 2.0f });
+
+        expect_exact(contact_of(shape::circle, unit, shape::rectangle, other), { -1.0f, 0.0f }, 0.5f);
+        expect_exact(contact_of(shape::rectangle, other, shape::circle, unit), { 1.0f, 0.0f }, 0.5f);
+    }
+
+    // Test 2: touching, both orders
+    {
+        const components::transform other = placed_at({ 2.0f, 0.0f }, { 2.0f, 2.0f });
+
+        expect_exact(contact_of(shape::circle, unit, shape::rectangle, other), { -1.0f, 0.0f }, 0.0f);
+        expect_exact(contact_of(shape::rectangle, other, shape::circle, unit), { 1.0f, 0.0f }, 0.0f);
+    }
+
+    // Test 3: far apart, both orders
+    {
+        const components::transform other = placed_at({ 10.0f, 0.0f }, { 2.0f, 2.0f });
+
+        EXPECT_FALSE(contact_of(shape::circle, unit, shape::rectangle, other).has_value());
+        EXPECT_FALSE(contact_of(shape::rectangle, other, shape::circle, unit).has_value());
+    }
+
+    // Test 4: circle inside a rectangle, both orders
+    {
+        const components::transform big = placed_at({ 0.0f, 0.0f }, { 4.0f, 4.0f });
+        const components::transform small = placed_at({ 1.0f, 0.0f });
+
+        expect_exact(contact_of(shape::circle, small, shape::rectangle, big), { 1.0f, 0.0f }, 1.5f);
+        expect_exact(contact_of(shape::rectangle, big, shape::circle, small), { -1.0f, 0.0f }, 1.5f);
+    }
+
+    // Test 5: center exactly on a corner
+    {
+        const components::transform on_corner = placed_at({ 1.0f, 1.0f });
+
+        expect_exact(contact_of(shape::circle, on_corner, shape::rectangle, unit), { 0.0f, 1.0f }, 0.5f);
+    }
+}
+
+TEST_F(CollisionTests, CircleTriangle)
+{
+    // Test 1: overlap on the base, both orders
+    {
+        const components::transform below = placed_at({ 0.0f, -1.5f }, { 2.0f, 2.0f });
+
+        expect_exact(contact_of(shape::circle, below, shape::triangle, unit), { 0.0f, -1.0f }, 0.5f);
+        expect_exact(contact_of(shape::triangle, unit, shape::circle, below), { 0.0f, 1.0f }, 0.5f);
+    }
+
+    // Test 2: touching, both orders
+    {
+        const components::transform below = placed_at({ 0.0f, -2.0f }, { 2.0f, 2.0f });
+
+        expect_exact(contact_of(shape::circle, below, shape::triangle, unit), { 0.0f, -1.0f }, 0.0f);
+        expect_exact(contact_of(shape::triangle, unit, shape::circle, below), { 0.0f, 1.0f }, 0.0f);
+    }
+
+    // Test 3: far apart, both orders
+    {
+        const components::transform below = placed_at({ 0.0f, -10.0f }, { 2.0f, 2.0f });
+
+        EXPECT_FALSE(contact_of(shape::circle, below, shape::triangle, unit).has_value());
+        EXPECT_FALSE(contact_of(shape::triangle, unit, shape::circle, below).has_value());
+    }
+}
+
+TEST_F(CollisionTests, CircleNearACorner)
+{
+    // Test 1: the bounding boxes overlap but the circle doesn't reach a polygon's corner
+    {
+        for (shape type : { shape::rectangle, shape::triangle })
+        {
+            const components::transform other = placed_at({ 1.3f, 1.3f });
+
+            EXPECT_FALSE(contact_of(shape::circle, unit, type, other).has_value());
+            EXPECT_FALSE(contact_of(type, other, shape::circle, unit).has_value());
+        }
+    }
+
+    // Test 2: the same for two circles
+    {
+        const components::transform other = placed_at({ 1.5f, 1.5f }, { 2.0f, 2.0f });
+
+        EXPECT_FALSE(contact_of(shape::circle, unit, shape::circle, other).has_value());
+        EXPECT_FALSE(contact_of(shape::circle, other, shape::circle, unit).has_value());
+    }
+}
+
+TEST_F(CollisionTests, RoundCircleIsNotAPolygon)
+{
+    // halfway between two of the 16 points, where the polygon is a bit inside the circle
+    const float angle = glm::radians(11.25f);
+    const glm::vec2 direction(std::cos(angle), std::sin(angle));
+    const components::transform other = placed_at(direction * 1.49f);
+
+    // Test 1: a round circle reaches its true radius
+    {
+        expect_near(contact_of(shape::circle, unit, shape::circle, other), -direction, 0.01f);
+    }
+
+    // Test 2: a slightly stretched one is a polygon and falls short
+    {
+        const components::transform stretched = placed_at({ 0.0f, 0.0f }, { 2.001f, 2.0f });
+
+        EXPECT_FALSE(contact_of(shape::circle, stretched, shape::circle, other).has_value());
+    }
+}
+
+//==============================================================================
 //                        Flip, Stretch, Rotation
 //==============================================================================
 
@@ -221,6 +372,57 @@ TEST_F(CollisionTests, Stretched)
     const components::transform other = placed_at({ 2.75f, 0.0f }, { 2.0f, 2.0f });
 
     expect_exact(contact_of(shape::rectangle, wide, shape::rectangle, other), { -1.0f, 0.0f }, 0.25f);
+}
+
+TEST_F(CollisionTests, FlippedAndRotatedCircle)
+{
+    const components::transform other = placed_at({ 1.5f, 0.0f }, { 2.0f, 2.0f });
+
+    // Test 1: a flipped circle gives the same result
+    {
+        for (glm::vec2 size : { glm::vec2(-2.0f, 2.0f), glm::vec2(2.0f, -2.0f), glm::vec2(-2.0f, -2.0f) })
+        {
+            const components::transform flipped = placed_at({ 0.0f, 0.0f }, size);
+
+            expect_exact(contact_of(shape::circle, flipped, shape::circle, other), { -1.0f, 0.0f }, 0.5f);
+        }
+    }
+
+    // Test 2: a rotated circle gives the same result
+    {
+        const components::transform rotated = placed_at({ 0.0f, 0.0f }, { 2.0f, 2.0f }, 30.0f);
+
+        expect_near(contact_of(shape::circle, rotated, shape::circle, other), { -1.0f, 0.0f }, 0.5f);
+        expect_near(contact_of(shape::circle, rotated, shape::rectangle, other), { -1.0f, 0.0f }, 0.5f);
+    }
+}
+
+TEST_F(CollisionTests, StretchedCircle)
+{
+    const components::transform wide = placed_at({ 0.0f, 0.0f }, { 4.0f, 2.0f });
+    const components::transform other = placed_at({ 2.75f, 0.0f }, { 2.0f, 2.0f });
+
+    // Test 1: against a rectangle, both orders
+    {
+        expect_near(contact_of(shape::circle, wide, shape::rectangle, other), { -1.0f, 0.0f }, 0.25f);
+        expect_near(contact_of(shape::rectangle, other, shape::circle, wide), { 1.0f, 0.0f }, 0.25f);
+    }
+
+    // Test 2: against a round circle, both orders
+    {
+        expect_near(contact_of(shape::circle, wide, shape::circle, other), { -1.0f, 0.0f }, 0.25f);
+        expect_near(contact_of(shape::circle, other, shape::circle, wide), { 1.0f, 0.0f }, 0.25f);
+    }
+
+    // Test 3: sheared by a parent, x and y stay equally long but not at right angles
+    {
+        const glm::mat4 sheared = placed_at({ 0.0f, 0.0f }, { 2.0f, 1.0f }).local_matrix() *
+                                  placed_at({ 0.0f, 0.0f }, { 1.0f, 1.0f }, 45.0f).local_matrix();
+        const glm::mat4 rectangle = placed_at({ 1.25f, 0.0f }).local_matrix();
+
+        expect_near(collision::find_contact(shape::circle, sheared, shape::rectangle, rectangle), { -1.0f, 0.0f },
+                    0.25f);
+    }
 }
 
 TEST_F(CollisionTests, Rotated)
@@ -325,6 +527,23 @@ TEST_F(CollisionTests, ThinZOverlap)
     expect_exact(contact_of(shape::rectangle, unit, shape::rectangle, other), { -1.0f, 0.0f }, 1.75f);
 }
 
+TEST_F(CollisionTests, CircleZRange)
+{
+    components::transform other = placed_at({ 1.5f, 0.0f }, { 2.0f, 2.0f });
+
+    // Test 1: exactly at the limit
+    {
+        other.position.z = 1.0f;
+        expect_exact(contact_of(shape::circle, unit, shape::circle, other), { -1.0f, 0.0f }, 0.5f);
+    }
+
+    // Test 2: just past it
+    {
+        other.position.z = std::nextafter(1.0f, 2.0f);
+        EXPECT_FALSE(contact_of(shape::circle, unit, shape::circle, other).has_value());
+    }
+}
+
 //==============================================================================
 //                        Push Out
 //==============================================================================
@@ -368,6 +587,30 @@ TEST_F(CollisionTests, PushSeparates)
     }
 }
 
+TEST_F(CollisionTests, CirclePushSeparates)
+{
+    const components::transform other = placed_at({ 0.8f, 0.9f }, { 1.0f, 1.0f });
+
+    // Test 1: against every 2D shape, both orders
+    {
+        for (shape type : { shape::circle, shape::rectangle, shape::triangle })
+        {
+            expect_push_separates(shape::circle, unit, type, other);
+            expect_push_separates(type, other, shape::circle, unit);
+        }
+    }
+
+    // Test 2: stretched and rotated against round
+    {
+        expect_push_separates(shape::circle, placed_at({ 0.0f, 0.0f }, { 3.0f, 1.0f }, 30.0f), shape::circle, other);
+    }
+
+    // Test 3: the same center
+    {
+        expect_push_separates(shape::circle, unit, shape::circle, unit);
+    }
+}
+
 //==============================================================================
 //                        No Contact
 //==============================================================================
@@ -378,13 +621,16 @@ TEST_F(CollisionTests, NoContact)
     {
         const glm::mat4 other = unit.local_matrix();
 
-        EXPECT_FALSE(collision::find_contact(type, model, shape::rectangle, other).has_value());
-        EXPECT_FALSE(collision::find_contact(shape::rectangle, other, type, model).has_value());
+        for (shape other_type : { shape::rectangle, shape::circle })
+        {
+            EXPECT_FALSE(collision::find_contact(type, model, other_type, other).has_value());
+            EXPECT_FALSE(collision::find_contact(other_type, other, type, model).has_value());
+        }
     };
 
     // Test 1: shapes without contacts
     {
-        for (shape type : { shape::box, shape::sphere, shape::circle })
+        for (shape type : { shape::box, shape::sphere })
             expect_none(type, unit.local_matrix());
     }
 
@@ -393,14 +639,20 @@ TEST_F(CollisionTests, NoContact)
         for (glm::vec3 axis : { glm::vec3(1.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f) })
         {
             for (float degrees : { 30.0f, 90.0f })
-                expect_none(shape::rectangle, rotated_at(glm::vec3(0.0f), degrees, axis).local_matrix());
+            {
+                for (shape type : { shape::rectangle, shape::circle })
+                    expect_none(type, rotated_at(glm::vec3(0.0f), degrees, axis).local_matrix());
+            }
         }
     }
 
     // Test 3: zero scale
     {
         for (glm::vec2 size : { glm::vec2(0.0f, 1.0f), glm::vec2(1.0f, 0.0f), glm::vec2(0.0f) })
-            expect_none(shape::rectangle, placed_at({ 0.0f, 0.0f }, size).local_matrix());
+        {
+            for (shape type : { shape::rectangle, shape::circle })
+                expect_none(type, placed_at({ 0.0f, 0.0f }, size).local_matrix());
+        }
     }
 
     // Test 4: a parent with zero scale.y leaves the x and y columns of a rotated child parallel
@@ -418,7 +670,8 @@ TEST_F(CollisionTests, NoContact)
             components::transform t = unit;
             t.position[axis] = std::numeric_limits<float>::quiet_NaN();
 
-            expect_none(shape::rectangle, t.local_matrix());
+            for (shape type : { shape::rectangle, shape::circle })
+                expect_none(type, t.local_matrix());
         }
     }
 }

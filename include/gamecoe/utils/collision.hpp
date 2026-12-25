@@ -16,9 +16,9 @@ namespace gamecoe
 
         // Returns how to push a out of b in x and y. Shapes can only touch when their z distance is at most
         // half the sum of their z scales. Touching counts, but it's an exact comparison, so rotated shapes
-        // that only just touch may go either way.
-        // std::nullopt when they don't touch, and for box, sphere, circle (not supported yet), shapes turned
-        // out of the x-y plane, shapes with no area and NaN values.
+        // that only just touch may go either way. A stretched circle counts as a 16-sided polygon.
+        // std::nullopt when they don't touch, and for box, sphere, shapes turned out of the x-y plane,
+        // shapes with no area and NaN values.
         [[nodiscard]] std::optional<contact> find_contact(shape a,
                                                           const glm::mat4 &a_model,
                                                           shape b,

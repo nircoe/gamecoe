@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <span>
 #include <utility>
 
 namespace gamecoe
@@ -19,7 +20,8 @@ namespace gamecoe
             struct outline
             {
                 std::size_t count = 0;
-                std::array<glm::vec2, 4> points{};
+                float radius = 0.0f;
+                std::array<glm::vec2, 16> points{};
             };
 
             struct range
@@ -58,6 +60,20 @@ namespace gamecoe
                 return result;
             }
 
+            outline make_circle_outline(const glm::mat4 &model)
+            {
+                const glm::vec2 x(model[0]);
+                const glm::vec2 y(model[1]);
+                const float x_length = glm::length(x);
+                const float y_length = glm::length(y);
+
+                const bool is_round = std::abs(x_length - y_length) <= TOLERANCE * x_length &&
+                                      std::abs(glm::dot(x, y)) <= TOLERANCE * x_length * y_length;
+                if (!is_round) return make_outline(geometry::circle::vertices(), model);
+
+                return outline{ .count = 1, .radius = x_length * 0.5f, .points{ glm::vec2(model[3]) } };
+            }
+
             std::optional<outline> find_outline(shape type, const glm::mat4 &model)
             {
                 switch (type)
@@ -66,49 +82,72 @@ namespace gamecoe
                         return make_outline(geometry::triangle::vertices(), model);
                     case shape::rectangle:
                         return make_outline(geometry::rectangle::vertices(), model);
+                    case shape::circle:
+                        return make_circle_outline(model);
                     case shape::invalid:
                     case shape::box:
-                    case shape::circle:
                     case shape::sphere:
                         return std::nullopt;
                 }
                 std::unreachable();
             }
 
-            range project(const outline &polygon, glm::vec2 axis)
+            range project(const outline &shape_outline, glm::vec2 axis)
             {
-                range result{ glm::dot(polygon.points[0], axis), glm::dot(polygon.points[0], axis) };
-                for (std::size_t i = 1; i < polygon.count; ++i)
+                range result{ glm::dot(shape_outline.points[0], axis), glm::dot(shape_outline.points[0], axis) };
+                for (std::size_t i = 1; i < shape_outline.count; ++i)
                 {
-                    const float point = glm::dot(polygon.points[i], axis);
+                    const float point = glm::dot(shape_outline.points[i], axis);
                     result.min = std::min(result.min, point);
                     result.max = std::max(result.max, point);
                 }
 
-                return result;
+                return { result.min - shape_outline.radius, result.max + shape_outline.radius };
+            }
+
+            glm::vec2 nearest_point(const outline &shape_outline, glm::vec2 from)
+            {
+                return std::ranges::min(std::span(shape_outline.points).first(shape_outline.count), {},
+                                        [from](glm::vec2 point) { return glm::distance(point, from); });
             }
 
             std::optional<contact> find_outline_contact(const outline &a, const outline &b)
             {
                 contact smallest{ .depth = std::numeric_limits<float>::infinity() };
 
+                const auto test_axis = [&](glm::vec2 axis)
+                {
+                    const range a_range = project(a, axis);
+                    const range b_range = project(b, axis);
+                    const float back = a_range.max - b_range.min;
+                    const float forward = b_range.max - a_range.min;
+
+                    if (!(back >= 0.0f) || !(forward >= 0.0f)) return false;
+
+                    if (back < smallest.depth) smallest = { glm::vec3(-axis, 0.0f), back };
+                    if (forward < smallest.depth) smallest = { glm::vec3(axis, 0.0f), forward };
+                    return true;
+                };
+
                 for (const outline *edges : { &a, &b })
                 {
+                    if (edges->count == 1) continue;
+
                     for (std::size_t i = 0; i < edges->count; ++i)
                     {
                         const glm::vec2 edge = edges->points[(i + 1) % edges->count] - edges->points[i];
-                        const glm::vec2 axis = glm::vec2(-edge.y, edge.x) / glm::length(edge);
-
-                        const range a_range = project(a, axis);
-                        const range b_range = project(b, axis);
-                        const float back = a_range.max - b_range.min;
-                        const float forward = b_range.max - a_range.min;
-
-                        if (!(back >= 0.0f) || !(forward >= 0.0f)) return std::nullopt;
-
-                        if (back < smallest.depth) smallest = { glm::vec3(-axis, 0.0f), back };
-                        if (forward < smallest.depth) smallest = { glm::vec3(axis, 0.0f), forward };
+                        if (!test_axis(glm::vec2(-edge.y, edge.x) / glm::length(edge))) return std::nullopt;
                     }
+                }
+
+                for (const auto &[round, other] : { std::pair{ &a, &b }, std::pair{ &b, &a } })
+                {
+                    if (!(round->radius > 0.0f)) continue;
+
+                    const glm::vec2 offset = nearest_point(*other, round->points[0]) - round->points[0];
+                    const float length = glm::length(offset);
+                    const glm::vec2 axis = length > 0.0f ? offset / length : glm::vec2(-1.0f, 0.0f);
+                    if (!test_axis(axis)) return std::nullopt;
                 }
 
                 return smallest;
