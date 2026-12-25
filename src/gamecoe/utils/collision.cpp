@@ -89,7 +89,8 @@ namespace gamecoe
                     case shape::sphere:
                         return std::nullopt;
                 }
-                std::unreachable();
+                GAMECOE_ASSERT_LOG(false, "find_contact called with an unknown shape");
+                return std::nullopt;
             }
 
             range project(const outline &shape_outline, glm::vec2 axis)
@@ -108,7 +109,7 @@ namespace gamecoe
             glm::vec2 nearest_point(const outline &shape_outline, glm::vec2 from)
             {
                 return std::ranges::min(std::span(shape_outline.points).first(shape_outline.count), {},
-                                        [from](glm::vec2 point) { return glm::distance(point, from); });
+                                        [from](glm::vec2 point) { return glm::dot(point - from, point - from); });
             }
 
             std::optional<contact> find_outline_contact(const outline &a, const outline &b)
@@ -142,10 +143,12 @@ namespace gamecoe
 
                 for (const auto &[round, other] : { std::pair{ &a, &b }, std::pair{ &b, &a } })
                 {
-                    if (!(round->radius > 0.0f)) continue;
+                    if (round->count != 1) continue;
 
                     const glm::vec2 offset = nearest_point(*other, round->points[0]) - round->points[0];
                     const float length = glm::length(offset);
+                    if (!std::isfinite(length)) return std::nullopt;
+
                     const glm::vec2 axis = length > 0.0f ? offset / length : glm::vec2(-1.0f, 0.0f);
                     if (!test_axis(axis)) return std::nullopt;
                 }
@@ -162,8 +165,15 @@ namespace gamecoe
             if (!internal::has_flat_area(a_model) || !internal::has_flat_area(b_model)) return std::nullopt;
             if (!internal::are_z_ranges_touching(a_model, b_model)) return std::nullopt;
 
-            const std::optional<internal::outline> a_outline = internal::find_outline(a, a_model);
-            const std::optional<internal::outline> b_outline = internal::find_outline(b, b_model);
+            // Far from the origin a thin shape's corners round to the same float, so build both around a
+            const glm::vec4 origin(a_model[3].x, a_model[3].y, 0.0f, 0.0f);
+            glm::mat4 a_local = a_model;
+            glm::mat4 b_local = b_model;
+            a_local[3] -= origin;
+            b_local[3] -= origin;
+
+            const std::optional<internal::outline> a_outline = internal::find_outline(a, a_local);
+            const std::optional<internal::outline> b_outline = internal::find_outline(b, b_local);
             if (!a_outline || !b_outline) return std::nullopt;
 
             return internal::find_outline_contact(*a_outline, *b_outline);

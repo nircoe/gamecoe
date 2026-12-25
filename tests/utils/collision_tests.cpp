@@ -463,6 +463,35 @@ TEST_F(CollisionTests, OneInsideTheOther)
 }
 
 //==============================================================================
+//                        Far From The Origin
+//==============================================================================
+
+TEST_F(CollisionTests, FarFromTheOrigin)
+{
+    // Test 1: a thin shape keeps its contact
+    {
+        components::transform thin = placed_at({ 0.0f, 0.0f }, { 1.0f, 0.001f });
+        components::transform big = placed_at({ 0.0f, 0.0f }, { 4.0f, 4.0f });
+        const std::optional<collision::contact> at_origin = contact_of(shape::rectangle, thin, shape::rectangle, big);
+        ASSERT_TRUE(at_origin.has_value());
+        EXPECT_NEAR(at_origin->depth, 2.0005f, 1e-5f);
+
+        thin.position.y = 20000.0f;
+        big.position.y = 20000.0f;
+        expect_exact(contact_of(shape::rectangle, thin, shape::rectangle, big), glm::vec2(at_origin->normal),
+                     at_origin->depth);
+    }
+
+    // Test 2: distances too big for a float give no contact
+    {
+        const components::transform other = placed_at({ 1e20f, 0.0f });
+
+        EXPECT_FALSE(contact_of(shape::circle, unit, shape::circle, other).has_value());
+        EXPECT_FALSE(contact_of(shape::circle, other, shape::circle, unit).has_value());
+    }
+}
+
+//==============================================================================
 //                        Thickness On Z
 //==============================================================================
 
@@ -681,8 +710,10 @@ TEST_F(CollisionTests, InvalidShapeIsGuarded)
 #ifndef NDEBUG
     EXPECT_DEATH((void)contact_of(shape::invalid, unit, shape::rectangle, unit), "invalid shape");
     EXPECT_DEATH((void)contact_of(shape::rectangle, unit, shape::invalid, unit), "invalid shape");
+    EXPECT_DEATH((void)contact_of(static_cast<shape>(99), unit, shape::rectangle, unit), "unknown shape");
 #else
     EXPECT_FALSE(contact_of(shape::invalid, unit, shape::rectangle, unit).has_value());
     EXPECT_FALSE(contact_of(shape::rectangle, unit, shape::invalid, unit).has_value());
+    EXPECT_FALSE(contact_of(static_cast<shape>(99), unit, shape::rectangle, unit).has_value());
 #endif
 }
