@@ -82,6 +82,8 @@ namespace gamecoe
         std::vector<pending_scene_op> m_pending_scene_ops;
         std::vector<systems::entry> m_systems;
         std::vector<systems::scheduler::hint> m_system_hints;
+        entity m_default_camera = entity::invalid();
+        entity m_active_camera = entity::invalid();
         color m_background_color;
         bool m_playing = false;
 
@@ -120,6 +122,20 @@ namespace gamecoe
         [[nodiscard]] gamecoe::entities &entities();
         [[nodiscard]] const gamecoe::entities &entities() const;
         [[nodiscard]] const gamecoe::window *window() const;
+
+        // The camera made by create(), global, at z = +10. Nothing brings it back once it's lost, which happens when:
+        // - the game destroys it
+        // - it's parented to a scene entity and that scene is unloaded. A follow camera should be your own entity.
+        // - entities().clear() is called. Old handles can then name a new entity, so set a new active camera after it.
+        [[nodiscard]] entity default_camera() const;
+
+        // The camera from set_active_camera() while it's active and has camera_matrices, otherwise the default camera.
+        // entity::invalid() when neither can be used.
+        [[nodiscard]] entity active_camera() const;
+
+        // The entity needs camera_matrices. An inactive one takes over once it's active.
+        // A camera created after camera_system ran draws that one frame with identity matrices.
+        void set_active_camera(entity camera);
 
         [[nodiscard]] const color &background_color() const;
         void set_background_color(const color &background_color);
@@ -160,8 +176,8 @@ namespace gamecoe
 
         // Systems run once per frame, ordered by what they read and write (writers before readers).
         // Two writers of the same component keep registration order. Unrelated systems have no promised order.
-        // Must be registered before play() starts. Names must be unique. "transform_system" is reserved, the engine
-        // adds its own when play() starts.
+        // Must be registered before play() starts. Names must be unique. "transform_system" and "camera_system" are
+        // reserved, the engine adds its own when play() starts.
         template <typename... Components, typename Func>
         void register_system(std::string name, Func &&func);
 

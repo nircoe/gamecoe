@@ -1,3 +1,5 @@
+#include <gamecoe/component/camera.hpp>
+#include <gamecoe/component/camera_matrices.hpp>
 #include <gamecoe/component/parent_child.hpp>
 #include <gamecoe/component/scene_tag.hpp>
 #include <gamecoe/component/transform.hpp>
@@ -149,15 +151,16 @@ protected:
 TEST_F(GameTests, PrePlayCallsAreDeferredUntilPrepareToPlay)
 {
     g->create_scene(scene_a, build_scene_a);
+    const std::size_t before = g->entities().size();
 
     // Pre-play: queued, not executed yet.
     g->load_scene(scene_a);
     EXPECT_EQ(g->status(scene_a), scene_status::unloaded);
-    EXPECT_EQ(g->entities().size(), 0u);
+    EXPECT_EQ(g->entities().size(), before);
 
     g->activate_scene(scene_a);
     EXPECT_EQ(g->status(scene_a), scene_status::unloaded);
-    EXPECT_EQ(g->entities().size(), 0u);
+    EXPECT_EQ(g->entities().size(), before);
 
     // Draining replays both queued ops in order.
     test_prepare_to_play(*g);
@@ -192,11 +195,12 @@ TEST_F(GameTests, LoadDefersFlushUntilActivate)
 {
     g->create_scene(scene_a, build_scene_a);
     test_prepare_to_play(*g);
+    const std::size_t before = g->entities().size();
     g->load_scene(scene_a);
-    EXPECT_EQ(g->entities().size(), 0u);
+    EXPECT_EQ(g->entities().size(), before);
 
     g->activate_scene(scene_a);
-    EXPECT_EQ(g->entities().size(), 3u);
+    EXPECT_EQ(g->entities().size(), before + 3u);
     EXPECT_EQ(count_scene_entities(*g, scene_a), 3u);
 
     g->entities().for_each_all<components::scene_tag>([this](entity e, const components::scene_tag &tag)
@@ -289,15 +293,17 @@ TEST_F(GameTests, MultipleActiveScenesShareOneRegistry)
     g->create_scene(scene_a, build_scene_a);
     g->create_scene(scene_b, build_scene_b);
     test_prepare_to_play(*g);
+
+    const auto count_transforms = [this]
+    { return test_utils::entities_of(g->entities().extract<components::transform>()).size(); };
+    const std::size_t before = count_transforms();
+
     g->load_scene(scene_a);
     g->activate_scene(scene_a);
     g->load_scene(scene_b);
     g->activate_scene(scene_b);
 
-    std::size_t transform_count = 0;
-    for ([[maybe_unused]] auto [e, t] : g->entities().extract<components::transform>())
-        ++transform_count;
-    EXPECT_EQ(transform_count, 4u);
+    EXPECT_EQ(count_transforms(), before + 4u);
 
     ASSERT_EQ(g->scene_entities(scene_a).size(), 3u);
     ASSERT_EQ(g->scene_entities(scene_b).size(), 1u);
@@ -890,7 +896,7 @@ TEST_F(GameTests, SystemsRunOrder)
         g_system_order.clear();
 
         g->register_system<const world_transform_marker, const camera_matrices_marker>("render_system", push_order(3));
-        g->register_system<const world_transform_marker, camera_matrices_marker>("camera_system", push_order(2));
+        g->register_system<const world_transform_marker, camera_matrices_marker>("view_system", push_order(2));
         g->register_system<world_transform_marker>("world_system", push_order(1));
 
         test_run_systems(*g);
@@ -994,6 +1000,137 @@ TEST_F(GameTests, EngineRunsTransformSystem)
 }
 
 //==============================================================================
+//                        Camera
+//==============================================================================
+
+TEST_F(GameTests, DefaultCamera)
+{
+    const entity camera = g->default_camera();
+
+    ASSERT_TRUE(g->entities().valid(camera));
+    EXPECT_TRUE(g->entities().is_active(camera));
+    EXPECT_EQ(g->entities().scene(camera), nullptr);
+    EXPECT_TRUE(g->entities().has_component<components::camera>(camera));
+    EXPECT_TRUE(g->entities().has_component<components::camera_matrices>(camera));
+    EXPECT_NEAR(g->entities().transform(camera)->position.x, 0.0f, 1e-5f);
+    EXPECT_NEAR(g->entities().transform(camera)->position.y, 0.0f, 1e-5f);
+    EXPECT_NEAR(g->entities().transform(camera)->position.z, 10.0f, 1e-5f);
+    EXPECT_EQ(g->active_camera(), camera);
+}
+
+TEST_F(GameTests, ActiveCameraFallback)
+{
+    g->create_scene(scene_a, build_scene_a);
+    test_prepare_to_play(*g);
+    g->load_scene(scene_a);
+    g->activate_scene(scene_a);
+    const entity fallback = g->default_camera();
+
+    // Test 1: a set camera is returned right away
+    {
+        const entity camera = g->entities().create();
+        g->entities().add_component<components::camera>(camera);
+        g->set_active_camera(camera);
+        EXPECT_EQ(g->active_camera(), camera);
+
+        g->entities().destroy(camera);
+        EXPECT_EQ(g->active_camera(), fallback);
+    }
+
+    // Test 2: removing camera takes camera_matrices with it
+    {
+        const entity camera = g->entities().create();
+        g->entities().add_component<components::camera>(camera);
+        g->set_active_camera(camera);
+
+        g->entities().remove_component<components::camera>(camera);
+        EXPECT_EQ(g->active_camera(), fallback);
+    }
+
+    // Test 3: an inactive camera takes over once it's active
+    {
+        const entity camera = g->entities().create();
+        g->entities().add_component<components::camera>(camera);
+        g->entities().deactivate(camera);
+        g->set_active_camera(camera);
+        EXPECT_EQ(g->active_camera(), fallback);
+
+        g->entities().activate(camera);
+        EXPECT_EQ(g->active_camera(), camera);
+    }
+
+    // Test 4: a scene camera comes back with its scene, keeps its scene_tag and dies with it
+    {
+        const entity camera = g->create_entity(scene_a, components::transform{}, components::camera{});
+        g->set_active_camera(camera);
+        ASSERT_NE(g->entities().scene(camera), nullptr);
+        EXPECT_EQ(g->entities().scene(camera)->id, scene_a);
+
+        g->deactivate_scene(scene_a);
+        EXPECT_EQ(g->active_camera(), fallback);
+
+        g->activate_scene(scene_a);
+        EXPECT_EQ(g->active_camera(), camera);
+        ASSERT_NE(g->entities().scene(camera), nullptr);
+        EXPECT_EQ(g->entities().scene(camera)->id, scene_a);
+
+        g->unload_scene(scene_a);
+        EXPECT_FALSE(g->entities().valid(camera));
+        EXPECT_EQ(g->active_camera(), fallback);
+    }
+
+    // Test 5: both cameras gone
+    {
+        g->entities().destroy(fallback);
+        EXPECT_EQ(g->active_camera(), entity::invalid());
+        EXPECT_EQ(g->default_camera(), fallback);
+    }
+}
+
+TEST_F(GameTests, DefaultCameraParentedToSceneEntityDiesWithIt)
+{
+    g->create_scene(scene_a, build_scene_a);
+    test_prepare_to_play(*g);
+    g->load_scene(scene_a);
+    g->activate_scene(scene_a);
+
+    g->entities().set_parent(g->default_camera(), g->scene_entities(scene_a)[0]);
+    g->unload_scene(scene_a);
+
+    EXPECT_FALSE(g->entities().valid(g->default_camera()));
+    EXPECT_EQ(g->active_camera(), entity::invalid());
+}
+
+TEST_F(GameTests, SetActiveCameraRejectsBadEntities)
+{
+    const entity camera = g->entities().create();
+    g->entities().add_component<components::camera>(camera);
+    g->set_active_camera(camera);
+
+    // Test 1: an invalid entity
+    {
+#ifndef NDEBUG
+        EXPECT_DEATH(g->set_active_camera(entity::invalid()), "entity is not valid");
+#else
+        g->set_active_camera(entity::invalid());
+        EXPECT_EQ(g->active_camera(), camera);
+#endif
+    }
+
+    // Test 2: an entity without camera_matrices
+    {
+        const entity plain = g->entities().create();
+
+#ifndef NDEBUG
+        EXPECT_DEATH(g->set_active_camera(plain), "entity has no camera_matrices");
+#else
+        g->set_active_camera(plain);
+        EXPECT_EQ(g->active_camera(), camera);
+#endif
+    }
+}
+
+//==============================================================================
 //                        Guarded
 //==============================================================================
 
@@ -1048,9 +1185,10 @@ TEST_F(GameTests, UnregisteredSceneGuarded)
         EXPECT_SCENE_UNREGISTERED_DEATH(g->load_scene(scene_a));
 #else
         // Release: guard-return, no entities flushed for an unregistered scene.
+        const std::size_t before = g->entities().size();
         g->load_scene(scene_a);
         EXPECT_EQ(g->status(scene_a), scene_status::unloaded);
-        EXPECT_EQ(g->entities().size(), 0u);
+        EXPECT_EQ(g->entities().size(), before);
 #endif
     }
 
@@ -1148,6 +1286,7 @@ TEST_F(GameTests, InvalidDeactivateOrUnloadGuarded)
 
     // Test 1: deactivate_scene on a scene that's only loaded, not active
     {
+        [[maybe_unused]] const std::size_t before = g->entities().size();
         g->load_scene(scene_a);
 
 #ifndef NDEBUG
@@ -1156,7 +1295,7 @@ TEST_F(GameTests, InvalidDeactivateOrUnloadGuarded)
         // Release: guard-return, scene stays loaded, nothing to deactivate since it was never flushed.
         g->deactivate_scene(scene_a);
         EXPECT_EQ(g->status(scene_a), scene_status::loaded);
-        EXPECT_EQ(g->entities().size(), 0u);
+        EXPECT_EQ(g->entities().size(), before);
 #endif
     }
 
@@ -1166,9 +1305,10 @@ TEST_F(GameTests, InvalidDeactivateOrUnloadGuarded)
         EXPECT_DEATH(g->unload_scene(scene_b), "scene is already unloaded");
 #else
         // Release: guard-return, no-op on an already-unloaded scene.
+        const std::size_t before = g->entities().size();
         g->unload_scene(scene_b);
         EXPECT_EQ(g->status(scene_b), scene_status::unloaded);
-        EXPECT_EQ(g->entities().size(), 0u);
+        EXPECT_EQ(g->entities().size(), before);
 #endif
     }
 }
@@ -1406,9 +1546,11 @@ TEST_F(GameTests, RegisterSystemRejectsReservedName)
 {
 #ifndef NDEBUG
     EXPECT_DEATH(g->register_system("transform_system", [](game &) { }), "is reserved for the engine");
+    EXPECT_DEATH(g->register_system("camera_system", [](game &) { }), "is reserved for the engine");
 #else
     g_system_order.clear();
     g->register_system("transform_system", push_order(1));
+    g->register_system("camera_system", push_order(3));
     g->register_system("ok", push_order(2));
     test_run_systems(*g);
     EXPECT_EQ(g_system_order, (std::vector<int>{ 2 }));
@@ -1492,6 +1634,23 @@ TEST_F(GameMoveTests, SystemsSurviveGameMove)
     test_run_systems(*result);
     EXPECT_EQ(calls, 1);
     EXPECT_EQ(g_system_order, (std::vector<int>{ 2, 1 }));
+}
+
+TEST_F(GameMoveTests, CameraHandlesSurviveGameMove)
+{
+    test_utils::init_headless_gl();
+    auto result = game::create("GameMoveTests.CameraHandlesSurviveGameMove");
+    SKIP_IF_NO_GAME(result);
+
+    const entity fallback = result->default_camera();
+    const entity camera = result->entities().create();
+    result->entities().add_component<components::camera>(camera);
+    result->set_active_camera(camera);
+
+    game moved(std::move(*result));
+
+    EXPECT_EQ(moved.default_camera(), fallback);
+    EXPECT_EQ(moved.active_camera(), camera);
 }
 
 TEST_F(GameMoveTests, FrozenStateSurvivesGameMove)
@@ -1612,6 +1771,9 @@ TEST_F(GameMoveTests, MovedFromGameGuardsEveryPublicMethod)
     EXPECT_DEATH((void)const_source.scene_layer(scene_a), "called on a moved-from game");
     EXPECT_DEATH((void)const_source.scene_entities(scene_a), "called on a moved-from game");
     EXPECT_DEATH((void)source.create_entity(scene_a), "called on a moved-from game");
+    EXPECT_DEATH((void)const_source.default_camera(), "called on a moved-from game");
+    EXPECT_DEATH((void)const_source.active_camera(), "called on a moved-from game");
+    EXPECT_DEATH(source.set_active_camera(entity::invalid()), "called on a moved-from game");
 #else
     (void)source.entities();
     (void)const_source.entities();
@@ -1639,5 +1801,9 @@ TEST_F(GameMoveTests, MovedFromGameGuardsEveryPublicMethod)
     EXPECT_EQ(const_source.scene_layer(scene_a), 0);
     EXPECT_TRUE(const_source.scene_entities(scene_a).empty());
     EXPECT_EQ(source.create_entity(scene_a), entity::invalid());
+
+    source.set_active_camera(entity::invalid());
+    EXPECT_EQ(const_source.default_camera(), entity::invalid());
+    EXPECT_EQ(const_source.active_camera(), entity::invalid());
 #endif
 }

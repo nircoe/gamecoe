@@ -1,6 +1,9 @@
+#include <gamecoe/component/camera.hpp>
+#include <gamecoe/component/camera_matrices.hpp>
 #include <gamecoe/component/parent_child.hpp>
 #include <gamecoe/core/game.hpp>
 #include <gamecoe/graphics/vertex_array.hpp>
+#include <gamecoe/system/camera_system.hpp>
 #include <gamecoe/system/transform_system.hpp>
 #include <gamecoe/utils/error_handler.hpp>
 #include <gamecoe/utils/paths.hpp>
@@ -27,6 +30,7 @@ namespace gamecoe
     namespace
     {
         constexpr const char *TRANSFORM_SYSTEM_NAME = "transform_system";
+        constexpr const char *CAMERA_SYSTEM_NAME = "camera_system";
 
         bool g_game_alive = false;
 
@@ -121,13 +125,20 @@ namespace gamecoe
     game::game(gamecoe::window &&main_window, const color &background_color) : m_window(std::move(main_window))
     {
         set_background_color(background_color);
+
+        components::transform camera_transform;
+        camera_transform.position.z = 10.0f;
+        m_default_camera = m_entities.create(camera_transform);
+        m_entities.add_component<components::camera>(m_default_camera);
+        m_active_camera = m_default_camera;
     }
 
     game::game(game &&other) noexcept
         : m_entities(std::move(other.m_entities)), m_window(std::move(other.m_window)),
           m_scenes(std::move(other.m_scenes)), m_active_scenes(std::move(other.m_active_scenes)),
           m_pending_scene_ops(std::move(other.m_pending_scene_ops)), m_systems(std::move(other.m_systems)),
-          m_system_hints(std::move(other.m_system_hints)), m_background_color(other.m_background_color),
+          m_system_hints(std::move(other.m_system_hints)), m_default_camera(other.m_default_camera),
+          m_active_camera(other.m_active_camera), m_background_color(other.m_background_color),
           m_playing(other.m_playing)
     {
         other.m_window.reset();
@@ -239,6 +250,38 @@ namespace gamecoe
     const gamecoe::window *game::window() const
     {
         return m_window.has_value() ? &(*m_window) : nullptr;
+    }
+
+    entity game::default_camera() const
+    {
+        GAMECOE_ASSERT_GUARD(m_window.has_value(), "game::default_camera(): called on a moved-from game",
+                             entity::invalid());
+
+        return m_default_camera;
+    }
+
+    entity game::active_camera() const
+    {
+        GAMECOE_ASSERT_GUARD(m_window.has_value(), "game::active_camera(): called on a moved-from game",
+                             entity::invalid());
+
+        for (entity camera : { m_active_camera, m_default_camera })
+        {
+            if (m_entities.has_component<components::camera_matrices>(camera) && m_entities.is_active(camera))
+                return camera;
+        }
+        return entity::invalid();
+    }
+
+    void game::set_active_camera(entity camera)
+    {
+        GAMECOE_ASSERT_GUARD(m_window.has_value(), "game::set_active_camera(): called on a moved-from game");
+        GAMECOE_ASSERT_GUARD(m_entities.valid(camera), "game::set_active_camera(): entity is not valid");
+        GAMECOE_ASSERT_GUARD(m_entities.has_component<components::camera_matrices>(camera),
+                             "game::set_active_camera(): entity has no camera_matrices");
+
+        m_active_camera = camera;
+        logcoe::debug(std::format("game::set_active_camera(): active camera is entity {}", camera.id()));
     }
 
     const color &game::background_color() const
@@ -638,11 +681,15 @@ namespace gamecoe
         if (m_systems.empty())
             logcoe::warning("game::prepare_to_play(): no systems registered, only the engine's own systems will run");
 
-        // Added last on purpose. When systems depend on each other the scheduler starts with the earliest one, so
-        // a system that aims with world_transform runs first and its change shows in the same frame.
+        // The engine's systems are added last on purpose. When systems depend on each other the scheduler starts with
+        // the earliest one, so a system that aims with world_transform runs first and its change shows in the same
+        // frame.
         m_systems.push_back(
             systems::create<const components::transform, const components::parent, const components::children,
                             components::world_transform>(TRANSFORM_SYSTEM_NAME, systems::transform_system));
+        m_systems.push_back(
+            systems::create<const components::world_transform, const components::camera, components::camera_matrices>(
+                CAMERA_SYSTEM_NAME, systems::camera_system));
 
         std::vector<systems::scheduler::node> nodes;
         nodes.reserve(m_systems.size());
@@ -671,8 +718,9 @@ namespace gamecoe
         GAMECOE_ASSERT_GUARD(!m_playing, "game::register_system(): system cannot be registered during game::play()");
         GAMECOE_ASSERT_GUARD(static_cast<bool>(entry_.func), "game::register_system(): system function is null");
         GAMECOE_ASSERT_GUARD(!entry_.name.empty(), "game::register_system(): system name is empty");
-        GAMECOE_ASSERT_GUARD(entry_.name != TRANSFORM_SYSTEM_NAME,
-                             "game::register_system(): \"transform_system\" is reserved for the engine");
+        GAMECOE_ASSERT_GUARD(
+            entry_.name != TRANSFORM_SYSTEM_NAME && entry_.name != CAMERA_SYSTEM_NAME,
+            "game::register_system(): name is reserved for the engine (transform_system, camera_system)");
 
         const bool duplicate = std::ranges::any_of(m_systems, [&entry_](const systems::entry &existing)
         { return existing.name == entry_.name; });

@@ -1,3 +1,5 @@
+#include <gamecoe/component/camera.hpp>
+#include <gamecoe/component/camera_matrices.hpp>
 #include <gamecoe/component/parent_child.hpp>
 #include <gamecoe/component/scene_tag.hpp>
 #include <gamecoe/component/transform.hpp>
@@ -2592,5 +2594,104 @@ TEST_F(EntitiesTests, TransformPoolsKeepTheSameOrder)
 
         mgr.set_scene_paused(scene_id::test_scene1, false);
         expect_same_pool_order(mgr);
+    }
+}
+
+//==============================================================================
+//                        Camera Pairing
+//==============================================================================
+
+TEST_F(EntitiesTests, CameraPairing)
+{
+    components::camera wide;
+    wide.fov = 1.5f;
+    const components::camera_matrices custom{ glm::mat4(2.0f), glm::mat4(3.0f) };
+
+    // Test 1: adding a camera adds default matrices, and still returns the camera
+    {
+        entity e = mgr.create();
+        components::camera *cam = mgr.add_component<components::camera>(e, wide);
+
+        ASSERT_NE(cam, nullptr);
+        EXPECT_EQ(cam, mgr.get_component<components::camera>(e));
+        EXPECT_NEAR(cam->fov, 1.5f, 1e-5f);
+
+        const components::camera_matrices *matrices = mgr.get_component<components::camera_matrices>(e);
+        ASSERT_NE(matrices, nullptr);
+        expect_mat4_near(matrices->view, glm::mat4(1.0f));
+        expect_mat4_near(matrices->projection, glm::mat4(1.0f));
+        EXPECT_TRUE(in_active_extract<components::camera_matrices>(mgr, e));
+    }
+
+    // Test 2: on an inactive entity both start inactive, and both come back
+    {
+        entity e = mgr.create();
+        mgr.deactivate(e);
+        mgr.add_component<components::camera>(e);
+
+        EXPECT_TRUE(mgr.has_component<components::camera_matrices>(e));
+        EXPECT_FALSE(in_active_extract<components::camera>(mgr, e));
+        EXPECT_FALSE(in_active_extract<components::camera_matrices>(mgr, e));
+
+        mgr.activate(e);
+        EXPECT_TRUE(in_active_extract<components::camera>(mgr, e));
+        EXPECT_TRUE(in_active_extract<components::camera_matrices>(mgr, e));
+    }
+
+    // Test 3: matrices that are already there keep their values
+    {
+        entity e = mgr.create();
+        mgr.add_component<components::camera_matrices>(e, custom);
+        mgr.add_component<components::camera>(e);
+
+        expect_mat4_near(mgr.get_component<components::camera_matrices>(e)->view, custom.view);
+        expect_mat4_near(mgr.get_component<components::camera_matrices>(e)->projection, custom.projection);
+    }
+
+    // Test 4: removing the camera removes both, other entities keep theirs
+    {
+        entity e = mgr.create();
+        entity other = mgr.create();
+        mgr.add_component<components::camera>(e);
+        mgr.add_component<components::camera>(other);
+        mgr.remove_component<components::camera>(e);
+
+        EXPECT_FALSE(mgr.has_component<components::camera>(e));
+        EXPECT_FALSE(mgr.has_component<components::camera_matrices>(e));
+        EXPECT_TRUE(mgr.has_component<components::camera>(other));
+        EXPECT_TRUE(mgr.has_component<components::camera_matrices>(other));
+    }
+
+    // Test 5: matrices can be added and removed without a camera
+    {
+        entity e = mgr.create();
+        mgr.add_component<components::camera_matrices>(e, custom);
+        EXPECT_FALSE(mgr.has_component<components::camera>(e));
+
+        mgr.remove_component<components::camera>(e);
+        EXPECT_TRUE(mgr.has_component<components::camera_matrices>(e));
+
+        mgr.remove_component<components::camera_matrices>(e);
+        EXPECT_FALSE(mgr.has_component<components::camera_matrices>(e));
+    }
+
+    // Test 6: removing only the matrices keeps the camera
+    {
+        entity e = mgr.create();
+        mgr.add_component<components::camera>(e);
+        mgr.remove_component<components::camera_matrices>(e);
+
+        EXPECT_TRUE(mgr.has_component<components::camera>(e));
+        EXPECT_FALSE(mgr.has_component<components::camera_matrices>(e));
+    }
+
+    // Test 7: set_component() on an entity without a camera adds both
+    {
+        entity e = mgr.create();
+        mgr.set_component<components::camera>(e, wide);
+
+        ASSERT_TRUE(mgr.has_component<components::camera>(e));
+        EXPECT_NEAR(mgr.get_component<components::camera>(e)->fov, 1.5f, 1e-5f);
+        EXPECT_TRUE(mgr.has_component<components::camera_matrices>(e));
     }
 }

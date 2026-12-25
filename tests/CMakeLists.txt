@@ -3,6 +3,7 @@ add_executable(gamecoe_tests
     support/scene_id.cpp
     colorcoe_tests.cpp
     utils/paths_tests.cpp
+    utils/frustum_tests.cpp
     core/window_tests.cpp
     core/game_tests.cpp
     graphics/buffer_tests.cpp
@@ -21,9 +22,12 @@ add_executable(gamecoe_tests
     component/scene_tag_tests.cpp
     component/shape_renderer_tests.cpp
     component/shape_collider_tests.cpp
+    component/camera_tests.cpp
+    component/camera_matrices_tests.cpp
     system/system_tests.cpp
     system/scheduler_tests.cpp
     system/transform_system_tests.cpp
+    system/camera_system_tests.cpp
 )
 
 target_link_libraries(gamecoe_tests
