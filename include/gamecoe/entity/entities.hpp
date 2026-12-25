@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gamecoe/component/camera.hpp>
+#include <gamecoe/component/camera_matrices.hpp>
 #include <gamecoe/component/scene_tag.hpp>
 #include <gamecoe/component/transform.hpp>
 #include <gamecoe/component/world_transform.hpp>
@@ -204,6 +206,7 @@ namespace gamecoe
         [[nodiscard]] std::size_t size() const;
 
         // Entity must already be valid, asserted. Returns nullptr in Release if e is invalid.
+        // A camera also gets a default camera_matrices, one that is already there keeps its values.
         template <typename T, typename... Args>
         T *add_component(entity e, Args &&...args)
         {
@@ -222,7 +225,15 @@ namespace gamecoe
             GAMECOE_ASSERT_GUARD(valid(e), "entities::add_component(): entity is not valid", nullptr);
 
             auto pool = get_pool<T>();
-            return pool->add(e, is_active(e), std::forward<Args>(args)...);
+            T *component = pool->add(e, is_active(e), std::forward<Args>(args)...);
+
+            if constexpr (std::is_same_v<T, components::camera>)
+            {
+                if (component && !has_component<components::camera_matrices>(e))
+                    add_component<components::camera_matrices>(e);
+            }
+
+            return component;
         }
 
         // Safe on an invalid entity, returns false rather than asserting.
@@ -236,6 +247,7 @@ namespace gamecoe
         }
 
         // No-op if e doesn't have T, or e is invalid.
+        // Removing a camera also removes its camera_matrices.
         template <typename T>
         void remove_component(entity e)
         {
@@ -254,6 +266,8 @@ namespace gamecoe
             if (!has_component<T>(e)) return;
 
             m_pools[component_id<T>()]->remove(e);
+
+            if constexpr (std::is_same_v<T, components::camera>) remove_component<components::camera_matrices>(e);
         }
 
         // Pointer may be invalidated by any add_component call (pool reallocation).

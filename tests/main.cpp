@@ -15,6 +15,7 @@ int print_help()
     std::cout << "Available test suites:" << std::endl;
     std::cout << "  ColorcoeTests            - Color hex decoding tests" << std::endl;
     std::cout << "  PathsTests               - Executable path resolution tests" << std::endl;
+    std::cout << "  FrustumTests             - Frustum planes and sphere test" << std::endl;
     std::cout << "  WindowTests              - Window class tests" << std::endl;
     std::cout << "  GameTests                - Game class tests" << std::endl;
     std::cout << "  GameMoveTests            - Game move tests" << std::endl;
@@ -35,9 +36,12 @@ int print_help()
     std::cout << "  SceneTagTests            - Scene tag component tests" << std::endl;
     std::cout << "  ShapeRendererTests       - Shape renderer component tests" << std::endl;
     std::cout << "  ShapeColliderTests       - Shape collider component tests" << std::endl;
+    std::cout << "  CameraTests              - Camera component tests" << std::endl;
+    std::cout << "  CameraMatricesTests      - Camera matrices component tests" << std::endl;
     std::cout << "  SystemTests              - System entry and access set tests" << std::endl;
     std::cout << "  SchedulerTests           - System scheduler ordering tests" << std::endl;
     std::cout << "  TransformSystemTests     - Transform hierarchy system tests" << std::endl;
+    std::cout << "  CameraSystemTests        - Camera matrices system tests" << std::endl;
     std::cout << std::endl;
     std::cout << "Example usage:" << std::endl;
     std::cout << "  ./gamecoe_tests --suite=EntityTests" << std::endl;
@@ -53,13 +57,16 @@ int main(int argc, char **argv)
     std::cout << std::endl;
     std::cout << "Comprehensive testing for gamecoe." << std::endl;
     std::cout << "Testing Core Module: window, game" << std::endl;
+    std::cout << "Testing Utils Module: paths, frustum" << std::endl;
     std::cout << "Testing Graphics Module: buffer, vertex_array, shader, texture" << std::endl;
     std::cout << "Testing Entity Module: entity, sparse_set, component_pool, entities, extraction, command_buffer"
               << std::endl;
     std::cout << "Testing Component Module: transform, world_transform, parent, children, scene_tag, shape_renderer, "
-                 "shape_collider"
+                 "shape_collider, camera, camera_matrices"
               << std::endl;
-    std::cout << "Testing System Module: systems::entry, systems::create, systems::scheduler" << std::endl;
+    std::cout << "Testing System Module: systems::entry, systems::create, systems::scheduler, "
+                 "systems::camera_system"
+              << std::endl;
     std::cout << std::endl;
 
     bool ask_for_all = false;

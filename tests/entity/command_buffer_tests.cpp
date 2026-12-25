@@ -1,9 +1,12 @@
+#include <gamecoe/component/camera.hpp>
+#include <gamecoe/component/camera_matrices.hpp>
 #include <gamecoe/component/parent_child.hpp>
 #include <gamecoe/component/scene_tag.hpp>
 #include <gamecoe/component/transform.hpp>
 #include <gamecoe/entity/command_buffer.hpp>
 #include <gamecoe/entity/entities.hpp>
 #include <support/test_utils.hpp>
+#include <glm/glm.hpp>
 #include <gtest/gtest.h>
 #include <vector>
 
@@ -343,5 +346,55 @@ TEST_F(CommandBufferTests, BufferedSetParent)
         EXPECT_EQ(handles[0], real_child1);
         EXPECT_EQ(handles[1], real_child2);
         EXPECT_EQ(handles[2], real_child3);
+    }
+}
+
+//==============================================================================
+//                        Camera Pairing
+//==============================================================================
+
+TEST_F(CommandBufferTests, CameraPairing)
+{
+    const components::camera_matrices custom{ glm::mat4(2.0f), glm::mat4(3.0f) };
+    entity e = entity::invalid();
+
+    // Test 1: a buffered camera has both components after flush
+    {
+        command_buffer::placeholder p = buf.spawn();
+        buf.add(p, components::camera{});
+        buf.flush(mgr);
+
+        ASSERT_NO_FATAL_FAILURE(sole_entity(mgr, e));
+        EXPECT_TRUE(mgr.has_component<components::camera>(e));
+        ASSERT_TRUE(mgr.has_component<components::camera_matrices>(e));
+        expect_mat4_near(mgr.get_component<components::camera_matrices>(e)->view, glm::mat4(1.0f));
+    }
+
+    // Test 2: camera_matrices queued before the camera keeps its values
+    {
+        mgr.clear();
+        command_buffer::placeholder p = buf.spawn();
+        buf.add(p, custom);
+        buf.add(p, components::camera{});
+        buf.flush(mgr);
+
+        ASSERT_NO_FATAL_FAILURE(sole_entity(mgr, e));
+        EXPECT_TRUE(mgr.has_component<components::camera>(e));
+        ASSERT_TRUE(mgr.has_component<components::camera_matrices>(e));
+        expect_mat4_near(mgr.get_component<components::camera_matrices>(e)->view, custom.view);
+    }
+
+    // Test 3: and the same when it is queued after the camera
+    {
+        mgr.clear();
+        command_buffer::placeholder p = buf.spawn();
+        buf.add(p, components::camera{});
+        buf.add(p, custom);
+        buf.flush(mgr);
+
+        ASSERT_NO_FATAL_FAILURE(sole_entity(mgr, e));
+        EXPECT_TRUE(mgr.has_component<components::camera>(e));
+        ASSERT_TRUE(mgr.has_component<components::camera_matrices>(e));
+        expect_mat4_near(mgr.get_component<components::camera_matrices>(e)->view, custom.view);
     }
 }
