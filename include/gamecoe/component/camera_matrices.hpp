@@ -23,7 +23,16 @@ namespace gamecoe
             // Call it once before the loop, not per entity.
             [[nodiscard]] gamecoe::frustum compute_frustum() const noexcept
             {
-                return gamecoe::frustum::from_matrix(view_projection());
+                // The view is applied to the planes, view_projection loses the far plane far from the origin.
+                gamecoe::frustum result = gamecoe::frustum::from_matrix(projection);
+                const glm::mat4 to_world = glm::transpose(view);
+                for (glm::vec4 &plane : result.planes)
+                {
+                    plane = to_world * plane;
+                    const float length = glm::length(glm::vec3(plane));
+                    plane = length > 0.0f ? plane / length : glm::vec4(0.0f);
+                }
+                return result;
             }
         };
 

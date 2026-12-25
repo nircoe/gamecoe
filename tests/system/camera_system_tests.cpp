@@ -5,7 +5,6 @@
 #include <gamecoe/component/world_transform.hpp>
 #include <gamecoe/core/game.hpp>
 #include <gamecoe/core/window.hpp>
-#include <gamecoe/entity/command_buffer.hpp>
 #include <gamecoe/entity/entities.hpp>
 #include <gamecoe/entity/entity.hpp>
 #include <gamecoe/system/camera_system.hpp>
@@ -15,7 +14,6 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtc/quaternion.hpp>
 #include <gtest/gtest.h>
 #include <array>
 #include <cmath>
@@ -28,25 +26,10 @@ using namespace test_utils;
 
 namespace
 {
-    components::transform at(float x, float y = 0.0f, float z = 0.0f)
-    {
-        components::transform t;
-        t.position = glm::vec3(x, y, z);
-        return t;
-    }
-
     components::transform scaled(glm::vec3 scale)
     {
         components::transform t;
         t.scale = scale;
-        return t;
-    }
-
-    components::transform rotated_at(glm::vec3 position, float degrees, glm::vec3 axis)
-    {
-        components::transform t;
-        t.position = position;
-        t.rotation = glm::angleAxis(glm::radians(degrees), glm::normalize(axis));
         return t;
     }
 
@@ -87,14 +70,6 @@ namespace
         return cams;
     }
 
-    void expect_vec4_near(const glm::vec4 &actual, const glm::vec4 &expected, float epsilon = 1e-5f)
-    {
-        EXPECT_NEAR(actual.x, expected.x, epsilon);
-        EXPECT_NEAR(actual.y, expected.y, epsilon);
-        EXPECT_NEAR(actual.z, expected.z, epsilon);
-        EXPECT_NEAR(actual.w, expected.w, epsilon);
-    }
-
     void expect_matrices_near(const components::camera_matrices &actual, const components::camera_matrices &expected)
     {
         expect_mat4_near(actual.view, expected.view);
@@ -113,8 +88,6 @@ namespace
     {
         return glm::vec3(matrices.view * glm::vec4(point, 1.0f));
     }
-
-    void build_empty_scene(command_buffer &) { }
 } // namespace
 
 //==============================================================================
@@ -284,6 +257,25 @@ TEST_F(CameraSystemTests, ZeroScale)
         expect_finite(matrices(e).view);
         expect_finite(matrices(e).projection);
         expect_vec3_near(to_view(matrices(e), { 1.0f, 2.0f, 3.0f }), glm::vec3(0.0f));
+    }
+}
+
+TEST_F(CameraSystemTests, NonFinitePosition)
+{
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const float infinity = std::numeric_limits<float>::infinity();
+
+    // Test 1: the last matrices stay
+    for (float bad : { nan, infinity })
+    {
+        entity e = spawn(at(1.0f));
+        update();
+        const components::camera_matrices last = matrices(e);
+
+        local(e).position.y = bad;
+        update();
+
+        expect_matrices_near(matrices(e), last);
     }
 }
 

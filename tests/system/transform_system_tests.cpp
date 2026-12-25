@@ -1,7 +1,6 @@
 #include <gamecoe/component/transform.hpp>
 #include <gamecoe/component/world_transform.hpp>
 #include <gamecoe/core/game.hpp>
-#include <gamecoe/entity/command_buffer.hpp>
 #include <gamecoe/entity/entities.hpp>
 #include <gamecoe/entity/entity.hpp>
 #include <gamecoe/system/transform_system.hpp>
@@ -16,26 +15,6 @@
 
 using namespace gamecoe;
 using namespace test_utils;
-
-namespace
-{
-    components::transform at(float x, float y = 0.0f, float z = 0.0f)
-    {
-        components::transform t;
-        t.position = glm::vec3(x, y, z);
-        return t;
-    }
-
-    components::transform rotated_at(glm::vec3 position, float degrees, glm::vec3 axis)
-    {
-        components::transform t;
-        t.position = position;
-        t.rotation = glm::angleAxis(glm::radians(degrees), glm::normalize(axis));
-        return t;
-    }
-
-    void build_empty_scene(command_buffer &) { }
-} // namespace
 
 //==============================================================================
 //             TransformSystemTests - transform hierarchy system tests

@@ -1,10 +1,10 @@
-#include <gamecoe/system/camera_system.hpp>
 #include <gamecoe/component/camera.hpp>
 #include <gamecoe/component/camera_matrices.hpp>
 #include <gamecoe/component/world_transform.hpp>
 #include <gamecoe/core/game.hpp>
 #include <gamecoe/core/window.hpp>
 #include <gamecoe/entity/entities.hpp>
+#include <gamecoe/system/camera_system.hpp>
 #include <gamecoe/utils/error_handler.hpp>
 #include <glm/glm.hpp>
 #include <glm/gtc/constants.hpp>
@@ -62,6 +62,9 @@ namespace gamecoe
                 const float aspect = window_aspect * cam.viewport.z / cam.viewport.w;
                 if (!(std::isfinite(aspect) && aspect > 0.0f)) continue;
 
+                const glm::vec3 position = world.position();
+                if (!(std::isfinite(position.x) && std::isfinite(position.y) && std::isfinite(position.z))) continue;
+
                 // A zero scale axis can leave forward and up parallel, lookAt would return NaN.
                 const glm::vec3 forward = world.forward();
                 const glm::vec3 up = world.up();
@@ -71,7 +74,7 @@ namespace gamecoe
                 // The position is applied after lookAt, far from the origin position + forward loses the direction.
                 // Not the inverse model matrix, a parent flipped on x would mirror the screen. Here a flip on x
                 // changes nothing, on y it turns the view upside down and on z it turns the view backwards.
-                matrices.view = glm::translate(glm::lookAt(glm::vec3(0.0f), forward, up), -world.position());
+                matrices.view = glm::translate(glm::lookAt(glm::vec3(0.0f), forward, up), -position);
 
                 if (cam.kind == components::projection::perspective)
                     matrices.projection = glm::perspective(cam.fov, aspect, cam.near_plane, cam.far_plane);

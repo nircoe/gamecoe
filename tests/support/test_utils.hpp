@@ -1,6 +1,7 @@
 #pragma once
 
 #include <gamecoe/component/transform.hpp>
+#include <gamecoe/entity/command_buffer.hpp>
 #include <gamecoe/entity/entities.hpp>
 #include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
@@ -68,6 +69,14 @@ namespace test_utils
         EXPECT_NEAR(actual.z, expected.z, epsilon);
     }
 
+    inline void expect_vec4_near(const glm::vec4 &actual, const glm::vec4 &expected, float epsilon = 1e-5f)
+    {
+        EXPECT_NEAR(actual.x, expected.x, epsilon);
+        EXPECT_NEAR(actual.y, expected.y, epsilon);
+        EXPECT_NEAR(actual.z, expected.z, epsilon);
+        EXPECT_NEAR(actual.w, expected.w, epsilon);
+    }
+
     inline void expect_quat_near(const glm::quat &actual, const glm::quat &expected, float epsilon = 1e-5f)
     {
         EXPECT_NEAR(actual.w, expected.w, epsilon);
@@ -82,6 +91,23 @@ namespace test_utils
             for (int row = 0; row < 4; ++row)
                 EXPECT_NEAR(actual[col][row], expected[col][row], epsilon);
     }
+
+    inline gamecoe::components::transform at(float x, float y = 0.0f, float z = 0.0f)
+    {
+        gamecoe::components::transform t;
+        t.position = glm::vec3(x, y, z);
+        return t;
+    }
+
+    inline gamecoe::components::transform rotated_at(glm::vec3 position, float degrees, glm::vec3 axis)
+    {
+        gamecoe::components::transform t;
+        t.position = position;
+        t.rotation = glm::angleAxis(glm::radians(degrees), glm::normalize(axis));
+        return t;
+    }
+
+    inline void build_empty_scene(gamecoe::command_buffer &) { }
 
     inline bool quat_near(const glm::quat &a, const glm::quat &b, float epsilon = 1e-4f)
     {

@@ -295,12 +295,7 @@ TEST_F(GameTests, MultipleActiveScenesShareOneRegistry)
     test_prepare_to_play(*g);
 
     const auto count_transforms = [this]
-    {
-        std::size_t count = 0;
-        for ([[maybe_unused]] auto [e, t] : g->entities().extract<components::transform>())
-            ++count;
-        return count;
-    };
+    { return test_utils::entities_of(g->entities().extract<components::transform>()).size(); };
     const std::size_t before = count_transforms();
 
     g->load_scene(scene_a);

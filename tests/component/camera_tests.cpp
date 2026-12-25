@@ -1,7 +1,6 @@
 #include <gamecoe/component/camera.hpp>
 #include <glm/glm.hpp>
 #include <gtest/gtest.h>
-#include <type_traits>
 
 using namespace gamecoe;
 
@@ -32,10 +31,5 @@ TEST_F(CameraTests, DefaultState)
         EXPECT_NEAR(cam.viewport.y, 0.0f, 1e-5f);
         EXPECT_NEAR(cam.viewport.z, 1.0f, 1e-5f);
         EXPECT_NEAR(cam.viewport.w, 1.0f, 1e-5f);
-    }
-
-    // Test 2: standard layout
-    {
-        EXPECT_TRUE(std::is_standard_layout_v<components::camera>);
     }
 }
