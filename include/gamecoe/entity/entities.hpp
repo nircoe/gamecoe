@@ -369,6 +369,10 @@ namespace gamecoe
         }
 
         // Active entities only, and not the ones in a frozen scene.
+        // Inside the loop body, don't use the component references after a call that adds or removes a
+        // component, that creates, destroys, deactivates or reparents an entity, or that pauses a scene. They
+        // can point to freed memory or to another entity's data, and no build checks them. Do those calls last,
+        // or get the component again with get_component(). See extraction.hpp for the details.
         template <typename... Components>
         extraction<Components...> extract()
         {

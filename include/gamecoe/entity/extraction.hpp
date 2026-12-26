@@ -5,6 +5,7 @@
 #include <gamecoe/entity/component_pool.hpp>
 #include <gamecoe/entity/entity.hpp>
 #include <algorithm>
+#include <cassert>
 #include <cstddef>
 #include <tuple>
 #include <type_traits>
@@ -26,11 +27,17 @@ namespace gamecoe
         }
     } // namespace internal
 
-    // Iterates the smallest pool's active partition and checks membership in the rest via
-    // contains(), minimizing total contains() calls across the whole extraction. Entities in a
-    // frozen scene are skipped unless the extraction came from extract_with_frozen(). Mutating any
-    // pool (activate/deactivate/add/remove) during iteration invalidates the cached bound.
+    // Iterates the smallest pool's active partition and looks each entity up once in every other pool,
+    // minimizing total lookups across the whole extraction. Entities in a frozen scene are skipped
+    // unless the extraction came from extract_with_frozen(). Mutating any pool
+    // (activate/deactivate/add/remove) during iteration invalidates the cached bound.
     // Don't keep an extraction across a move or clear of the entities it came from.
+    //
+    // The iterator keeps pointers to the current entity's components and finds them again on every step.
+    // Within one step, don't use the references or read *it again after add_component() or create() (the pool
+    // can reallocate), or after remove_component(), deactivate(), destroy(), set_parent(), remove_parent(),
+    // remove_children() or pausing a scene (entries can move). Reading *it asserts in Debug if a component
+    // is no longer where it was found. Release doesn't check.
     template <typename... Components>
     class extraction
     {
@@ -45,6 +52,8 @@ namespace gamecoe
         {
             const extraction *m_extracted;
             std::size_t m_index;
+            std::tuple<std::remove_const_t<Components> *...> m_found{};
+            entity m_entity{ entity::invalid() };
 
             // std::get<Is> needs a compile-time index, but the smallest pool is only known
             // at runtime (m_smallest_pool_index), so this loops over indices via a fold expression.
@@ -63,11 +72,26 @@ namespace gamecoe
                 return e;
             }
 
-            bool has_all_components(entity e) const
+            template <std::size_t I>
+            bool find_component(entity e)
             {
-                return (
-                    std::get<component_pool<std::remove_const_t<Components>> *>(m_extracted->m_pools)->contains(e) &&
-                    ...);
+                auto *pool = std::get<I>(m_extracted->m_pools);
+
+                // The walked pool's slot is already known, no lookup needed
+                if (I == m_extracted->m_smallest_pool_index)
+                {
+                    std::get<I>(m_found) = pool->begin() + m_index;
+                    return true;
+                }
+
+                std::get<I>(m_found) = pool->try_get(e);
+                return std::get<I>(m_found) != nullptr;
+            }
+
+            template <std::size_t... Is>
+            bool find_components(entity e, std::index_sequence<Is...>)
+            {
+                return (find_component<Is>(e) && ...);
             }
 
             void next()
@@ -76,21 +100,35 @@ namespace gamecoe
                 {
                     entity e = get_current_entity(std::index_sequence_for<Components...>{});
 
+                    // A loop body that removes components can shrink the pool below the cached bound, e is
+                    // invalid there and a pool lookup can wrongly find it.
                     // The frozen list is read on every call, so a scene frozen mid-iteration is skipped from the
                     // next entity on.
-                    if (has_all_components(e) &&
+                    if (e != entity::invalid() && find_components(e, std::index_sequence_for<Components...>{}) &&
                         !internal::in_frozen_scene(e, m_extracted->m_scene_tags, m_extracted->m_frozen_scenes))
+                    {
+                        m_entity = e;
                         return;
+                    }
                     ++m_index; // entity e is not in all pools, check the next one
                 }
+                m_entity = entity::invalid();
+            }
+
+            template <std::size_t... Is>
+            bool components_in_place(std::index_sequence<Is...>) const
+            {
+                return m_entity != entity::invalid() &&
+                       ((std::get<Is>(m_extracted->m_pools)->try_get(m_entity) == std::get<Is>(m_found)) && ...);
             }
 
             template <std::size_t... Is>
             std::tuple<entity, Components &...> get_current_tuple(std::index_sequence<Is...>) const
             {
-                entity e = get_current_entity(std::index_sequence_for<Components...>{});
+                assert(components_in_place(std::index_sequence_for<Components...>{}) &&
+                       "extraction::iterator::operator*(): the current components were moved or removed");
 
-                return std::tuple<entity, Components &...>{ e, *std::get<Is>(m_extracted->m_pools)->try_get(e)... };
+                return std::tuple<entity, Components &...>{ m_entity, *std::get<Is>(m_found)... };
             }
 
         public:
