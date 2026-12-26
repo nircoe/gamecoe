@@ -8,14 +8,14 @@
 
 namespace gamecoe
 {
-    namespace detail
+    namespace internal
     {
         [[nodiscard]] inline glm::vec3 direction_or(glm::vec3 axis, glm::vec3 fallback) noexcept
         {
             const float length = glm::length(axis);
             return length > 0.0f ? axis / length : fallback;
         }
-    } // namespace detail
+    } // namespace internal
 
     namespace components
     {
@@ -54,21 +54,21 @@ namespace gamecoe
             // A negative own scale.z turns this the other way, transform::forward() ignores scale.
             [[nodiscard]] glm::vec3 forward() const noexcept
             {
-                return detail::direction_or(-glm::vec3(model_matrix[2]), { 0.0f, 0.0f, -1.0f });
+                return internal::direction_or(-glm::vec3(model_matrix[2]), { 0.0f, 0.0f, -1.0f });
             }
             [[nodiscard]] glm::vec3 right() const noexcept
             {
-                return detail::direction_or(glm::vec3(model_matrix[0]), { 1.0f, 0.0f, 0.0f });
+                return internal::direction_or(glm::vec3(model_matrix[0]), { 1.0f, 0.0f, 0.0f });
             }
             [[nodiscard]] glm::vec3 up() const noexcept
             {
-                return detail::direction_or(glm::vec3(model_matrix[1]), { 0.0f, 1.0f, 0.0f });
+                return internal::direction_or(glm::vec3(model_matrix[1]), { 0.0f, 1.0f, 0.0f });
             }
 
             // Identity when the matrix can't be inverted.
             [[nodiscard]] glm::mat4 inverse_model_matrix() const noexcept
             {
-                if (!detail::is_invertible(glm::mat3(model_matrix))) return glm::mat4(1.0f);
+                if (!internal::is_invertible(glm::mat3(model_matrix))) return glm::mat4(1.0f);
                 return glm::affineInverse(model_matrix);
             }
         };

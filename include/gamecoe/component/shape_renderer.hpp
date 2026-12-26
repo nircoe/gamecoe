@@ -1,7 +1,7 @@
 #pragma once
 
+#include <gamecoe/utils/colors.hpp>
 #include <gamecoe/utils/shape.hpp>
-#include <colorcoe.hpp>
 #include <type_traits>
 
 namespace gamecoe

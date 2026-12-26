@@ -22,7 +22,7 @@ namespace gamecoe
             std::vector<std::uint32_t> writes;
         };
 
-        namespace detail
+        namespace internal
         {
             template <typename...>
             inline constexpr bool unique_types_v = true;
@@ -40,14 +40,14 @@ namespace gamecoe
                 else
                     target.writes.push_back(id);
             }
-        } // namespace detail
+        } // namespace internal
 
         // const components go in reads, non-const in writes. Ids are entities::component_id,
         // the same ones that index the component pools.
         template <typename... Components, typename Func>
         [[nodiscard]] entry create(std::string name, Func &&func)
         {
-            static_assert(detail::unique_types_v<std::remove_cvref_t<Components>...>,
+            static_assert(internal::unique_types_v<std::remove_cvref_t<Components>...>,
                           "systems::create(): duplicate component type "
                           "(T, const T, T& and const T& count as the same component)");
             static_assert(std::is_invocable_v<std::decay_t<Func> &, game &>,
@@ -56,7 +56,7 @@ namespace gamecoe
                           "systems::create(): func must be copy-constructible");
 
             entry made{ std::move(name), std::function<void(game &)>(std::forward<Func>(func)), {}, {} };
-            (detail::add_access<Components>(made), ...);
+            (internal::add_access<Components>(made), ...);
             return made;
         }
     } // namespace systems

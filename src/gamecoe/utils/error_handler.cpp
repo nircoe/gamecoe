@@ -7,7 +7,7 @@
 
 namespace gamecoe
 {
-    namespace detail
+    namespace internal
     {
         error make_error(error_code code, const std::string &message)
         {
@@ -32,5 +32,5 @@ namespace gamecoe
             glGetError();
 #endif
         }
-    } // namespace detail
+    } // namespace internal
 } // namespace gamecoe

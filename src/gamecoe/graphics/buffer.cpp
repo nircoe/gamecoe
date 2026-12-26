@@ -59,8 +59,8 @@ namespace gamecoe
     #if !GAMECOE_HAS_UBO
             if (target == GL_UNIFORM_BUFFER)
                 return std::unexpected(
-                    detail::make_error(error_code::unsupported_feature,
-                                       "buffer::create(): OpenGL version doesn't support Uniform Buffer"));
+                    internal::make_error(error_code::unsupported_feature,
+                                         "buffer::create(): OpenGL version doesn't support Uniform Buffer"));
     #endif
             std::uint32_t id = 0;
     #if GAMECOE_HAS_DSA
@@ -69,13 +69,13 @@ namespace gamecoe
             glGenBuffers(1, &id);
     #endif
             if (id == 0)
-                return std::unexpected(detail::make_error(error_code::resource_creation_failure,
-                                                          "buffer::create(): Could not generate buffer"));
+                return std::unexpected(internal::make_error(error_code::resource_creation_failure,
+                                                            "buffer::create(): Could not generate buffer"));
 
             if (target != GL_UNIFORM_BUFFER) return buffer{ id, target };
 
             glBindBufferBase(target, binding_point, id);
-            auto result = detail::check_error("buffer::create(): Uniform Buffer:");
+            auto result = internal::check_error("buffer::create(): Uniform Buffer:");
             if (!result)
             {
                 glDeleteBuffers(1, &id);
@@ -84,8 +84,8 @@ namespace gamecoe
 
             return buffer{ id, target };
 #else
-            return std::unexpected(detail::make_error(error_code::unsupported_platform,
-                                                      "buffer::create(): Only OpenGL supported at the moment"));
+            return std::unexpected(internal::make_error(error_code::unsupported_platform,
+                                                        "buffer::create(): Only OpenGL supported at the moment"));
 #endif
         }
 
@@ -116,7 +116,7 @@ namespace gamecoe
                 bind();
                 glBufferData(m_target, size, nullptr, usage);
     #endif
-                auto result = detail::check_error("buffer::upload_data():");
+                auto result = internal::check_error("buffer::upload_data():");
                 if (!result) return result;
                 m_allocated_size = size;
             }
@@ -127,10 +127,10 @@ namespace gamecoe
             bind();
             glBufferSubData(m_target, 0, size, data);
     #endif
-            return detail::check_error("buffer::upload_data():");
+            return internal::check_error("buffer::upload_data():");
 #else
-            return std::unexpected(detail::make_error(error_code::unsupported_platform,
-                                                      "buffer::upload_data(): Only OpenGL supported at the moment"));
+            return std::unexpected(internal::make_error(error_code::unsupported_platform,
+                                                        "buffer::upload_data(): Only OpenGL supported at the moment"));
 #endif
         }
 

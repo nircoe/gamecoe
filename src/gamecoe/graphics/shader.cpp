@@ -54,7 +54,7 @@ namespace gamecoe
                 const std::string &shader_code, const std::vector<std::string> &macros)
             {
                 if (shader_code.find("#version") != std::string::npos)
-                    return std::unexpected(detail::invalid_argument(
+                    return std::unexpected(internal::invalid_argument(
                         "shader::create(): Please remove \"#version\" statement from your shaders. "
                         "gamecoe auto-injects the version based on your CMake configuration"));
 
@@ -79,7 +79,7 @@ namespace gamecoe
                     std::string content;
                     if (file) content.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
                     if (!file || content.empty())
-                        return std::unexpected(detail::make_error(
+                        return std::unexpected(internal::make_error(
                             error_code::file_read_failure, "shader::create(): Failed to read shader file: " + path));
                     return content;
                 };
@@ -127,7 +127,7 @@ namespace gamecoe
                                      : "shader compilation failed (driver returned no info log)";
                 }
 
-                return std::unexpected(detail::make_error(failure_code, "shader::create(): " + log));
+                return std::unexpected(internal::make_error(failure_code, "shader::create(): " + log));
             }
 #endif
         } // namespace
@@ -201,7 +201,7 @@ namespace gamecoe
 
             std::uint32_t vertex_shader = glCreateShader(GL_VERTEX_SHADER);
             gc.vertex = vertex_shader;
-            auto vertex_check = detail::check_error("shader::create(): Vertex Shader:");
+            auto vertex_check = internal::check_error("shader::create(): Vertex Shader:");
             if (!vertex_check) return std::unexpected(vertex_check.error());
 
             glShaderSource(vertex_shader, 1, &vertex_code, nullptr);
@@ -212,7 +212,7 @@ namespace gamecoe
 
             std::uint32_t fragment_shader = glCreateShader(GL_FRAGMENT_SHADER);
             gc.fragment = fragment_shader;
-            auto fragment_check = detail::check_error("shader::create(): Fragment Shader:");
+            auto fragment_check = internal::check_error("shader::create(): Fragment Shader:");
             if (!fragment_check) return std::unexpected(fragment_check.error());
 
             glShaderSource(fragment_shader, 1, &fragment_code, nullptr);
@@ -223,7 +223,7 @@ namespace gamecoe
 
             std::uint32_t program = glCreateProgram();
             gc.program = program;
-            auto program_check = detail::check_error("shader::create(): Shader Program:");
+            auto program_check = internal::check_error("shader::create(): Shader Program:");
             if (!program_check) return std::unexpected(program_check.error());
 
             glAttachShader(program, vertex_shader);
@@ -235,8 +235,8 @@ namespace gamecoe
             gc.program = 0;
             return shader{ program };
 #else
-            return std::unexpected(detail::make_error(error_code::unsupported_platform,
-                                                      "shader::create(): Only OpenGL supported at the moment"));
+            return std::unexpected(internal::make_error(error_code::unsupported_platform,
+                                                        "shader::create(): Only OpenGL supported at the moment"));
 #endif
         }
 

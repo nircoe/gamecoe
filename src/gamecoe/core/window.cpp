@@ -1,7 +1,7 @@
+#include <gamecoe/core/input.hpp>
 #include <gamecoe/core/window.hpp>
 #include <gamecoe/utils/error_handler.hpp>
 #include <gamecoe_config.hpp>
-#include <inputcoe.hpp>
 #include <cstdio>
 #include <utility>
 
@@ -62,9 +62,9 @@ namespace gamecoe
             GAMECOE_ASSERT_GUARD(window_ptr, "window::framebuffer_size_callback(): user pointer is null");
             window_ptr->framebuffer_size_callback(width, height);
         });
-        glfwSetCursorPosCallback(m_window, inputcoe::detail::mouse_position_callback);
-        glfwSetKeyCallback(m_window, inputcoe::detail::key_callback);
-        glfwSetMouseButtonCallback(m_window, inputcoe::detail::mouse_button_callback);
+        glfwSetCursorPosCallback(m_window, input::internal::mouse_position_callback);
+        glfwSetKeyCallback(m_window, input::internal::key_callback);
+        glfwSetMouseButtonCallback(m_window, input::internal::mouse_button_callback);
     }
 
     window::window(window &&other) noexcept
@@ -129,8 +129,8 @@ namespace gamecoe
         GLFWwindow *current = glfwGetCurrentContext();
         GLFWwindow *glfw_window = glfwCreateWindow(width, height, title.c_str(), nullptr, current);
         if (!glfw_window)
-            return std::unexpected(detail::make_error(error_code::window_creation_failure,
-                                                      "window::create(): Failed to create glfw window"));
+            return std::unexpected(internal::make_error(error_code::window_creation_failure,
+                                                        "window::create(): Failed to create glfw window"));
 
         if (!current) // multi-window support
         {

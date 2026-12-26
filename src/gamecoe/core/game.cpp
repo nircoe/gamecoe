@@ -2,14 +2,14 @@
 #include <gamecoe/component/camera_matrices.hpp>
 #include <gamecoe/component/parent_child.hpp>
 #include <gamecoe/core/game.hpp>
+#include <gamecoe/core/input.hpp>
+#include <gamecoe/core/time.hpp>
 #include <gamecoe/graphics/vertex_array.hpp>
 #include <gamecoe/system/camera_system.hpp>
 #include <gamecoe/system/transform_system.hpp>
 #include <gamecoe/utils/error_handler.hpp>
 #include <gamecoe/utils/paths.hpp>
 #include <gamecoe_config.hpp>
-#include <inputcoe.hpp>
-#include <timecoe.hpp>
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
@@ -195,7 +195,7 @@ namespace gamecoe
 
         if (!glfwInit())
             return std::unexpected(
-                detail::make_error(error_code::glfw_init_failure, "game::create(): Failed to initialize glfw"));
+                internal::make_error(error_code::glfw_init_failure, "game::create(): Failed to initialize glfw"));
         gc.glfw_up = true;
 
         auto main_window = gamecoe::window::create(title, width, height);
@@ -204,7 +204,7 @@ namespace gamecoe
 #if GAMECOE_USE_OPENGL
         if (!gladLoadGL(glfwGetProcAddress))
             return std::unexpected(
-                detail::make_error(error_code::glad_load_failure, "game::create(): Failed to load glad"));
+                internal::make_error(error_code::glad_load_failure, "game::create(): Failed to load glad"));
 
         glEnable(GL_DEPTH_TEST);
         glEnable(GL_MULTISAMPLE);
@@ -220,8 +220,8 @@ namespace gamecoe
         resolved_config.audioRootDirectory = std::move(*audio_dir);
 
         if (!soundcoe::initialize(resolved_config))
-            return std::unexpected(
-                detail::make_error(error_code::soundcoe_init_failure, "game::create(): Failed to initialize soundcoe"));
+            return std::unexpected(internal::make_error(error_code::soundcoe_init_failure,
+                                                        "game::create(): Failed to initialize soundcoe"));
         gc.soundcoe_up = true;
 #endif
 
@@ -760,8 +760,8 @@ namespace gamecoe
 
         while (m_window->active())
         {
-            timecoe::detail::update();
-            inputcoe::detail::update();
+            internal::update_delta_time();
+            input::internal::update();
 
 #if GAMECOE_USE_OPENGL
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);

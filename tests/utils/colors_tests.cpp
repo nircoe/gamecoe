@@ -1,14 +1,14 @@
+#include <gamecoe/utils/colors.hpp>
 #include <gamecoe/utils/error.hpp>
-#include <colorcoe.hpp>
 #include <gtest/gtest.h>
 
 using namespace gamecoe;
 
 //==============================================================================
-//                 ColorcoeTests - color::from_hex() tests
+//                 ColorsTests - color::from_hex() tests
 //==============================================================================
 
-class ColorcoeTests : public ::testing::Test
+class ColorsTests : public ::testing::Test
 {
 };
 
@@ -16,7 +16,7 @@ class ColorcoeTests : public ::testing::Test
 //                         Successful Decoding
 //==============================================================================
 
-TEST_F(ColorcoeTests, FromHexSuccess)
+TEST_F(ColorsTests, FromHexSuccess)
 {
     // Test 1: "#RRGGBB" decodes red/green/blue with the default alpha
     {
@@ -45,7 +45,7 @@ TEST_F(ColorcoeTests, FromHexSuccess)
 //                          Malformed Input Failures
 //==============================================================================
 
-TEST_F(ColorcoeTests, FromHexFailure)
+TEST_F(ColorsTests, FromHexFailure)
 {
     // Test 1: missing the leading '#'
     {

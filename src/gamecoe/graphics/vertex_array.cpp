@@ -148,8 +148,8 @@ namespace gamecoe
             glGenVertexArrays(1, &id);
     #endif
             if (id == 0)
-                return std::unexpected(detail::make_error(error_code::resource_creation_failure,
-                                                          "vertex_array::create(): Could not generate vertex array"));
+                return std::unexpected(internal::make_error(error_code::resource_creation_failure,
+                                                            "vertex_array::create(): Could not generate vertex array"));
 
             struct garbage_collector
             {
@@ -196,8 +196,8 @@ namespace gamecoe
             gc.id = 0;
             return vertex_array{ id, std::move(vertex_buffer), std::move(index_buffer), vertex_count, index_count };
 #else
-            return std::unexpected(detail::make_error(error_code::unsupported_platform,
-                                                      "vertex_array::create(): Only OpenGL supported at the moment"));
+            return std::unexpected(internal::make_error(error_code::unsupported_platform,
+                                                        "vertex_array::create(): Only OpenGL supported at the moment"));
 #endif
         }
 

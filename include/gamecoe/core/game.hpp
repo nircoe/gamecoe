@@ -10,10 +10,10 @@
 #include <gamecoe/entity/entity.hpp>
 #include <gamecoe/system/scheduler.hpp>
 #include <gamecoe/system/system.hpp>
+#include <gamecoe/utils/colors.hpp>
 #include <gamecoe/utils/error.hpp>
 #include <gamecoe/utils/error_handler.hpp>
 #include <gamecoe_config.hpp>
-#include <colorcoe.hpp>
 #include <cstdint>
 #include <expected>
 #include <flat_map>
@@ -111,7 +111,7 @@ namespace gamecoe
             const std::string &title = "gamecoe",
             std::uint32_t width = 800,
             std::uint32_t height = 600,
-            const color &background_color = colorcoe::dark_slate_gray(),
+            const color &background_color = colors::dark_slate_gray(),
             logcoe::LogLevel log_level = logcoe::LogLevel::DEBUG
 #if GAMECOE_USE_SOUNDCOE
             ,

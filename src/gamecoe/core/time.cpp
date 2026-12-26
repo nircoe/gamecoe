@@ -1,4 +1,4 @@
-#include <timecoe.hpp>
+#include <gamecoe/core/time.hpp>
 #include <GLFW/glfw3.h>
 
 namespace
@@ -7,11 +7,11 @@ namespace
     float g_delta_time = 0.0f;
 } // namespace
 
-namespace timecoe
+namespace gamecoe
 {
-    namespace detail
+    namespace internal
     {
-        void update()
+        void update_delta_time()
         {
             float time = static_cast<float>(glfwGetTime());
 
@@ -20,10 +20,10 @@ namespace timecoe
             g_delta_time = time - g_last_frame_time;
             g_last_frame_time = time;
         }
-    } // namespace detail
+    } // namespace internal
 
     float delta_time() noexcept
     {
         return g_delta_time;
     }
-} // namespace timecoe
+} // namespace gamecoe

@@ -1,7 +1,8 @@
 add_executable(gamecoe_tests
     main.cpp
     support/scene_id.cpp
-    colorcoe_tests.cpp
+    namespace_tests.cpp
+    utils/colors_tests.cpp
     utils/paths_tests.cpp
     utils/frustum_tests.cpp
     utils/collision_tests.cpp

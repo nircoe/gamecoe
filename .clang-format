@@ -23,8 +23,6 @@ IncludeBlocks: Merge
 IncludeCategories:
   - Regex: '^<(gamecoe/[^>]*|gamecoe_config\.hpp|gamecoe\.hpp|support/[^>]*)>$'
     Priority: 1
-  - Regex: '^<(colorcoe|inputcoe|timecoe)\.hpp>$'
-    Priority: 2
   - Regex: '^<[^>]+\.(h|hpp)>$'
     Priority: 3
   - Regex: '^<[^>.]+>$'

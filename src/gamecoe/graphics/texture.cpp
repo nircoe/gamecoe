@@ -107,8 +107,8 @@ namespace gamecoe
             stbi_set_flip_vertically_on_load(flip_vertically);
             unsigned char *data = stbi_load(image.c_str(), &width, &height, &nr_channels, 0);
             if (!data)
-                return std::unexpected(detail::make_error(error_code::image_load_failure,
-                                                          "texture::create_2d(): Failed to load texture: " + image));
+                return std::unexpected(internal::make_error(error_code::image_load_failure,
+                                                            "texture::create_2d(): Failed to load texture: " + image));
             gc.m_data = data;
 
             std::uint32_t id = 0;
@@ -118,8 +118,8 @@ namespace gamecoe
             glGenTextures(1, &id);
     #endif
             if (id == 0)
-                return std::unexpected(detail::make_error(error_code::resource_creation_failure,
-                                                          "texture::create_2d(): Failed to generate OpenGL texture"));
+                return std::unexpected(internal::make_error(error_code::resource_creation_failure,
+                                                            "texture::create_2d(): Failed to generate OpenGL texture"));
             gc.m_id = id;
 
             std::int32_t dimension = GL_TEXTURE_2D;
@@ -138,8 +138,8 @@ namespace gamecoe
                                   : (nr_channels == 4) ? GL_RGBA8
                                                        : 0;
             if (format == 0 || internal_format == 0)
-                return std::unexpected(detail::make_error(error_code::invalid_argument,
-                                                          "texture::create_2d(): Unsupported image channel count"));
+                return std::unexpected(internal::make_error(error_code::invalid_argument,
+                                                            "texture::create_2d(): Unsupported image channel count"));
 
             glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
@@ -150,7 +150,7 @@ namespace gamecoe
     #else
             glTexImage2D(dimension, 0, format, width, height, 0, format, GL_UNSIGNED_BYTE, data);
     #endif
-            auto result = detail::check_error("texture::create_2d():");
+            auto result = internal::check_error("texture::create_2d():");
             if (!result) return std::unexpected(result.error());
 
             if (generate_mipmap)
@@ -160,20 +160,20 @@ namespace gamecoe
     #else
                 glGenerateMipmap(dimension);
     #endif
-                result = detail::check_error("texture::create_2d():");
+                result = internal::check_error("texture::create_2d():");
                 if (!result) return std::unexpected(result.error());
             }
 
     #if !GAMECOE_HAS_DSA
             glBindTexture(dimension, 0);
     #endif
-            detail::clear_error();
+            internal::clear_error();
 
             gc.m_id = 0;
             return texture{ id, dimension };
 #else
-            return std::unexpected(detail::make_error(error_code::unsupported_platform,
-                                                      "texture::create_2d(): Only OpenGL supported at the moment"));
+            return std::unexpected(internal::make_error(error_code::unsupported_platform,
+                                                        "texture::create_2d(): Only OpenGL supported at the moment"));
 #endif
         }
 
@@ -251,9 +251,9 @@ namespace gamecoe
             glTexParameteri(m_dimension, GL_TEXTURE_MIN_FILTER, gl_min_filter);
             glTexParameteri(m_dimension, GL_TEXTURE_MAG_FILTER, gl_mag_filter);
     #endif
-            return detail::check_error("texture::set_parameters():");
+            return internal::check_error("texture::set_parameters():");
 #else
-            return std::unexpected(detail::make_error(
+            return std::unexpected(internal::make_error(
                 error_code::unsupported_platform, "texture::set_parameters(): Only OpenGL supported at the moment"));
 #endif
         }
