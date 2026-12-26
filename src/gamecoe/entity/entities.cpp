@@ -110,10 +110,11 @@ namespace gamecoe
             if (auto *kids = get_pool<components::children>()->try_get(current)) to_destroy.append_range(kids->handles);
 
             m_generations[current.id()]++;
-            bool exhausted = m_generations[current.id()] > entity::MAX_GENERATIONS;
-            GAMECOE_ASSERT_LOG(
-                !exhausted, "entities::destroy(): id's generation reached the maximum, permanently retiring this id");
-            if (!exhausted) m_recycle_ids.push_back(current.id());
+            if (m_generations[current.id()] <= entity::MAX_GENERATIONS)
+                m_recycle_ids.push_back(current.id());
+            else
+                logcoe::warning("entities::destroy(): retiring entity id " + std::to_string(current.id()) +
+                                ", its generation reached the maximum");
 
             for (auto &pool : m_pools)
                 if (pool) pool->remove(current);
