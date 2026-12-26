@@ -246,6 +246,45 @@ TEST_F(EntitiesTests, MoveConstructorResetsMovedFromCounter)
 }
 
 //==============================================================================
+//                        const T Lookups
+//==============================================================================
+
+TEST_F(EntitiesTests, ConstComponentLookups)
+{
+    entity e = mgr.create();
+    mgr.add_component<position>(e, position{ 1.0f, 2.0f, 3.0f });
+    const entities &const_mgr = mgr;
+
+    // Test 1: get_component() and has_component() find the pool of T
+    {
+        static_assert(std::is_same_v<decltype(mgr.get_component<const position>(e)), const position *>);
+        static_assert(std::is_same_v<decltype(const_mgr.get_component<const position>(e)), const position *>);
+
+        const position *expected = mgr.get_component<position>(e);
+        EXPECT_TRUE(mgr.has_component<const position>(e));
+        EXPECT_EQ(mgr.get_component<const position>(e), expected);
+        EXPECT_EQ(const_mgr.get_component<const position>(e), expected);
+    }
+
+    // Test 2: for_each() and for_each_all() pass const T, also from a const manager
+    {
+        int visited = 0;
+        const auto check = [&visited](entity, auto &component)
+        {
+            static_assert(std::is_same_v<decltype(component), const position &>);
+            ++visited;
+        };
+        mgr.for_each<const position>(check);
+        mgr.for_each_all<const position>(check);
+        const_mgr.for_each<const position>(check);
+        const_mgr.for_each_all<const position>(check);
+        const_mgr.for_each<position>(check);
+        const_mgr.for_each_all<position>(check);
+        EXPECT_EQ(visited, 6);
+    }
+}
+
+//==============================================================================
 //                        Component Operations
 //==============================================================================
 

@@ -8,7 +8,6 @@
 #include <cassert>
 #include <cstddef>
 #include <tuple>
-#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -41,7 +40,7 @@ namespace gamecoe
     template <typename... Components>
     class extraction
     {
-        std::tuple<component_pool<std::remove_const_t<Components>> *...> m_pools;
+        std::tuple<internal::pool_for<Components> *...> m_pools;
         const component_pool<components::scene_tag> *m_scene_tags;
         const std::vector<scene_id> *m_frozen_scenes;
         std::size_t m_smallest_pool_index;
@@ -52,7 +51,7 @@ namespace gamecoe
         {
             const extraction *m_extracted;
             std::size_t m_index;
-            std::tuple<std::remove_const_t<Components> *...> m_found{};
+            std::tuple<Components *...> m_found{};
             entity m_entity{ entity::invalid() };
 
             // std::get<Is> needs a compile-time index, but the smallest pool is only known
@@ -157,7 +156,7 @@ namespace gamecoe
             bool operator!=(const iterator &other) const { return m_index != other.m_index; }
         };
 
-        explicit extraction(component_pool<std::remove_const_t<Components>> *...pools,
+        explicit extraction(internal::pool_for<Components> *...pools,
                             const component_pool<components::scene_tag> *scene_tags,
                             const std::vector<scene_id> *frozen_scenes)
             : m_pools(pools...), m_scene_tags(scene_tags), m_frozen_scenes(frozen_scenes)

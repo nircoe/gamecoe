@@ -5,6 +5,7 @@
 #include <gamecoe/utils/error_handler.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -140,53 +141,32 @@ namespace gamecoe
             return &m_components[target_index];
         }
 
-        [[nodiscard]] T *try_get(entity e)
+        template <typename Self>
+        [[nodiscard]] auto *try_get(this Self &self, entity e)
         {
-            auto index = m_entities.index(e);
-            return index ? &m_components[index.value()] : nullptr;
-        }
-
-        [[nodiscard]] const T *try_get(entity e) const
-        {
-            auto index = m_entities.index(e);
-            return index ? &m_components[index.value()] : nullptr;
+            auto index = self.m_entities.index(e);
+            return index ? &self.m_components[index.value()] : nullptr;
         }
 
         // Active partition only, a deactivated entity (e.g. one in a paused scene) is skipped.
         // Activating/deactivating an entity from inside the callback reorders the dense array
         // mid-loop, same hazard as extraction (see extraction.hpp).
-        template <typename Func>
-        void for_each(Func &&func)
+        template <typename Self, typename Func>
+        void for_each(this Self &self, Func &&func)
         {
-            auto size = active_size();
+            auto size = self.active_size();
             for (std::size_t i = 0; i < size; ++i)
-                func(m_entities.get_entity_at_index(i), m_components[i]);
-        }
-
-        template <typename Func>
-        void for_each(Func &&func) const
-        {
-            auto size = active_size();
-            for (std::size_t i = 0; i < size; ++i)
-                func(m_entities.get_entity_at_index(i), m_components[i]);
+                func(self.m_entities.get_entity_at_index(i), self.m_components[i]);
         }
 
         // Full scan over both partitions, unlike for_each(). Mutating any pool (activate/deactivate/add/remove)
         // during iteration invalidates the cached bound (see begin()/end() comment).
-        template <typename Func>
-        void for_each_all(Func &&func)
+        template <typename Self, typename Func>
+        void for_each_all(this Self &self, Func &&func)
         {
-            auto size = m_components.size();
+            auto size = self.m_components.size();
             for (std::size_t i = 0; i < size; ++i)
-                func(m_entities.get_entity_at_index(i), m_components[i]);
-        }
-
-        template <typename Func>
-        void for_each_all(Func &&func) const
-        {
-            auto size = m_components.size();
-            for (std::size_t i = 0; i < size; ++i)
-                func(m_entities.get_entity_at_index(i), m_components[i]);
+                func(self.m_entities.get_entity_at_index(i), self.m_components[i]);
         }
 
         // Iterators invalidated by add/remove (dense array reallocation). Spans both partitions
@@ -198,4 +178,12 @@ namespace gamecoe
         const T *cbegin() const noexcept { return begin(); }
         const T *cend() const noexcept { return end(); }
     };
+
+    namespace internal
+    {
+        template <typename T>
+        using pool_for = std::conditional_t<std::is_const_v<T>,
+                                            const component_pool<std::remove_const_t<T>>,
+                                            component_pool<std::remove_const_t<T>>>;
+    } // namespace internal
 } // namespace gamecoe

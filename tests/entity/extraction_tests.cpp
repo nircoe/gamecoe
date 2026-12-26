@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <tuple>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 using namespace gamecoe;
@@ -832,6 +833,42 @@ TEST_F(ExtractionTests, RemoveComponentInsideLoop)
     EXPECT_EQ(entities_of(mgr.extract<health>()).size(), 10u - count);
 }
 #endif
+
+//==============================================================================
+//                        Const Components
+//==============================================================================
+
+TEST_F(ExtractionTests, ConstComponentsFromConstEntities)
+{
+    entity e = mgr.create();
+    mgr.add_component<health>(e, health{ 7 });
+    const entities &const_mgr = std::as_const(mgr);
+
+    const auto check = [e](auto &&view)
+    {
+        int visited = 0;
+        for (auto [found, hp] : view)
+        {
+            static_assert(std::is_same_v<decltype(hp), const health &>);
+            EXPECT_EQ(found, e);
+            EXPECT_EQ(hp.value, 7);
+            ++visited;
+        }
+        EXPECT_EQ(visited, 1);
+    };
+
+    // Test 1: asked for as const T
+    {
+        check(const_mgr.extract<const health>());
+        check(const_mgr.extract_with_frozen<const health>());
+    }
+
+    // Test 2: asked for as T
+    {
+        check(const_mgr.extract<health>());
+        check(const_mgr.extract_with_frozen<health>());
+    }
+}
 
 #ifndef NDEBUG
 TEST_F(ExtractionTests, ReadingMovedComponentAsserts)

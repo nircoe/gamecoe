@@ -78,39 +78,21 @@ namespace gamecoe
             return static_cast<component_pool<T> *>(m_pools[comp_id].get());
         }
 
-        // Non-creating lookup - nullptr if T's pool doesn't exist yet. The const-safe
-        // counterpart to get_pool<T>() above, for callers that must not mutate m_pools.
-        template <typename T>
-        component_pool<T> *find_pool()
+        // Non-creating lookup, nullptr if T's pool doesn't exist yet. The pool is const for a const T or
+        // a const entities, unique_ptr doesn't pass const on by itself.
+        template <typename T, typename Self>
+        auto *find_pool(this Self &self)
         {
-            std::uint32_t comp_id = component_id<T>();
-            if (comp_id >= m_pools.size() || !m_pools[comp_id]) return nullptr;
-            return static_cast<component_pool<T> *>(m_pools[comp_id].get());
-        }
+            using pool = internal::pool_for<std::conditional_t<std::is_const_v<Self>, const T, T>>;
 
-        template <typename T>
-        const component_pool<T> *find_pool() const
-        {
-            std::uint32_t comp_id = component_id<T>();
-            if (comp_id >= m_pools.size() || !m_pools[comp_id]) return nullptr;
-            return static_cast<const component_pool<T> *>(m_pools[comp_id].get());
+            std::uint32_t comp_id = component_id<std::remove_const_t<T>>();
+            if (comp_id >= self.m_pools.size() || !self.m_pools[comp_id]) return static_cast<pool *>(nullptr);
+            return static_cast<pool *>(self.m_pools[comp_id].get());
         }
 
         bool in_frozen_scene(entity e, const component_pool<components::scene_tag> *tags) const
         {
             return internal::in_frozen_scene(e, tags, &m_frozen_scenes);
-        }
-
-        template <typename Pool, typename Func>
-        void for_each_unfrozen(Pool *pool, Func &func) const
-        {
-            if (!pool) return;
-
-            const auto *tags = find_pool<components::scene_tag>();
-            pool->for_each([this, tags, &func](entity e, auto &component)
-            {
-                if (!in_frozen_scene(e, tags)) func(e, component);
-            });
         }
 
         // Applies world_active to e and cascades to its subtree per each descendant's own self_active and scene pause.
@@ -262,6 +244,7 @@ namespace gamecoe
             static_assert(!std::is_same_v<T, components::scene_tag>,
                           "entities::remove_component(): scene_tag is managed by set_parent() and destroy(), "
                           "not removable directly");
+            static_assert(!std::is_const_v<T>, "entities::remove_component(): T can't be const");
 
             if (!has_component<T>(e)) return;
 
@@ -277,8 +260,7 @@ namespace gamecoe
         {
             if (!has_component<T>(e)) return nullptr;
 
-            auto pool = static_cast<component_pool<T> *>(m_pools[component_id<T>()].get());
-            return pool->try_get(e);
+            return find_pool<T>()->try_get(e);
         }
 
         // Pointer may be invalidated by any add_component call (pool reallocation).
@@ -287,8 +269,7 @@ namespace gamecoe
         {
             if (!has_component<T>(e)) return nullptr;
 
-            auto pool = static_cast<const component_pool<T> *>(m_pools[component_id<T>()].get());
-            return pool->try_get(e);
+            return find_pool<T>()->try_get(e);
         }
 
         // Add-or-assign: sets T's value if e already has it, otherwise adds it fresh.
@@ -339,32 +320,23 @@ namespace gamecoe
 
         // Active entities only, and not the ones in a frozen scene. for_each_all() visits everything.
         // A read-only component reaches func as const, same in for_each_all().
-        template <typename T, typename Func>
-        void for_each(Func &&func)
+        template <typename T, typename Self, typename Func>
+        void for_each(this Self &self, Func &&func)
         {
-            std::conditional_t<read_only_component<T>, const component_pool<T>, component_pool<T>> *pool =
-                find_pool<T>();
-            for_each_unfrozen(pool, func);
+            auto *pool = self.template find_pool<std::conditional_t<read_only_component<T>, const T, T>>();
+            if (!pool) return;
+
+            const auto *tags = self.template find_pool<components::scene_tag>();
+            pool->for_each([&self, tags, &func](entity e, auto &component)
+            {
+                if (!self.in_frozen_scene(e, tags)) func(e, component);
+            });
         }
 
-        template <typename T, typename Func>
-        void for_each(Func &&func) const
+        template <typename T, typename Self, typename Func>
+        void for_each_all(this Self &self, Func &&func)
         {
-            for_each_unfrozen(find_pool<T>(), func);
-        }
-
-        template <typename T, typename Func>
-        void for_each_all(Func &&func)
-        {
-            std::conditional_t<read_only_component<T>, const component_pool<T>, component_pool<T>> *pool =
-                find_pool<T>();
-            if (pool) pool->for_each_all(std::forward<Func>(func));
-        }
-
-        template <typename T, typename Func>
-        void for_each_all(Func &&func) const
-        {
-            auto pool = find_pool<T>();
+            auto *pool = self.template find_pool<std::conditional_t<read_only_component<T>, const T, T>>();
             if (pool) pool->for_each_all(std::forward<Func>(func));
         }
 
@@ -380,14 +352,14 @@ namespace gamecoe
                           "entities::extract(): parent, children, scene_tag and world_transform are read-only, "
                           "ask for them as const");
 
-            return extraction<Components...>(find_pool<std::remove_const_t<Components>>()...,
-                                             find_pool<components::scene_tag>(), &m_frozen_scenes);
+            return extraction<Components...>(find_pool<Components>()..., find_pool<components::scene_tag>(),
+                                             &m_frozen_scenes);
         }
 
         template <typename... Components>
         extraction<std::add_const_t<Components>...> extract() const
         {
-            return extraction<std::add_const_t<Components>...>(const_cast<entities *>(this)->find_pool<Components>()...,
+            return extraction<std::add_const_t<Components>...>(find_pool<std::remove_const_t<Components>>()...,
                                                                find_pool<components::scene_tag>(), &m_frozen_scenes);
         }
 
@@ -400,14 +372,14 @@ namespace gamecoe
                           "entities::extract_with_frozen(): parent, children, scene_tag and world_transform are "
                           "read-only, ask for them as const");
 
-            return extraction<Components...>(find_pool<std::remove_const_t<Components>>()..., nullptr, nullptr);
+            return extraction<Components...>(find_pool<Components>()..., nullptr, nullptr);
         }
 
         template <typename... Components>
         extraction<std::add_const_t<Components>...> extract_with_frozen() const
         {
-            return extraction<std::add_const_t<Components>...>(const_cast<entities *>(this)->find_pool<Components>()...,
-                                                               nullptr, nullptr);
+            return extraction<std::add_const_t<Components>...>(find_pool<std::remove_const_t<Components>>()..., nullptr,
+                                                               nullptr);
         }
     };
 } // namespace gamecoe
