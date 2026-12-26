@@ -13,7 +13,7 @@
 
 namespace gamecoe
 {
-    namespace detail
+    namespace internal
     {
         inline bool in_frozen_scene(entity e,
                                     const component_pool<components::scene_tag> *tags,
@@ -24,7 +24,7 @@ namespace gamecoe
             const components::scene_tag *tag = tags->try_get(e);
             return tag && std::find(frozen->begin(), frozen->end(), tag->id) != frozen->end();
         }
-    } // namespace detail
+    } // namespace internal
 
     // Iterates the smallest pool's active partition and checks membership in the rest via
     // contains(), minimizing total contains() calls across the whole extraction. Entities in a
@@ -79,7 +79,7 @@ namespace gamecoe
                     // The frozen list is read on every call, so a scene frozen mid-iteration is skipped from the
                     // next entity on.
                     if (has_all_components(e) &&
-                        !detail::in_frozen_scene(e, m_extracted->m_scene_tags, m_extracted->m_frozen_scenes))
+                        !internal::in_frozen_scene(e, m_extracted->m_scene_tags, m_extracted->m_frozen_scenes))
                         return;
                     ++m_index; // entity e is not in all pools, check the next one
                 }

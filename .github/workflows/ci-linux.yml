@@ -62,7 +62,7 @@ jobs:
         key: ccache-${{ runner.os }}-${{ matrix.compiler }}-${{
           hashFiles('cmake/glfw.cmake', 'cmake/glad.cmake', 'cmake/glm.cmake',
           'cmake/testcoe.cmake', 'cmake/logcoe.cmake', 'cmake/soundcoe.cmake') }}
-        restore-keys: ccache-${{ runner.os }}-${{ matrix.compiler }}-
+        restore-keys: ccache-${{ runner.os }}-${{ matrix.compiler }}
 
     - name: Configure CMake
       run: |
@@ -147,7 +147,7 @@ jobs:
         key: ccache-${{ runner.os }}-coverage-${{
           hashFiles('cmake/glfw.cmake', 'cmake/glad.cmake', 'cmake/glm.cmake',
           'cmake/testcoe.cmake', 'cmake/logcoe.cmake', 'cmake/soundcoe.cmake') }}
-        restore-keys: ccache-${{ runner.os }}-coverage-
+        restore-keys: ccache-${{ runner.os }}-coverage
 
     - name: Install gcovr
       run: pipx install gcovr==8.9

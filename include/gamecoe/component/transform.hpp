@@ -8,7 +8,7 @@
 
 namespace gamecoe
 {
-    namespace detail
+    namespace internal
     {
         // The limit is relative to the column lengths, so a very small but valid scale still passes.
         [[nodiscard]] inline bool is_invertible(const glm::mat3 &m) noexcept
@@ -16,7 +16,7 @@ namespace gamecoe
             const float lengths = glm::length(m[0]) * glm::length(m[1]) * glm::length(m[2]);
             return std::abs(glm::determinant(m)) > 1e-6f * lengths;
         }
-    } // namespace detail
+    } // namespace internal
 
     namespace components
     {
@@ -73,7 +73,7 @@ namespace gamecoe
                          const glm::mat4 &parent_model = glm::mat4(1.0f))
             {
                 const glm::mat3 parent_basis(parent_model);
-                if (!detail::is_invertible(parent_basis)) return;
+                if (!internal::is_invertible(parent_basis)) return;
 
                 const glm::vec3 to_target = target - glm::vec3(parent_model * glm::vec4(position, 1.0f));
                 if (glm::dot(to_target, to_target) < 1e-12f) return;

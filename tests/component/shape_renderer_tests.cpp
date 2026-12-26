@@ -1,5 +1,5 @@
 #include <gamecoe/component/shape_renderer.hpp>
-#include <colorcoe.hpp>
+#include <gamecoe/utils/colors.hpp>
 #include <gtest/gtest.h>
 
 using namespace gamecoe;
@@ -35,36 +35,36 @@ TEST_F(ShapeRendererTests, FactoryFunctions)
 {
     // Test 1: triangle() produces the correct kind and color
     {
-        auto s = components::shape_renderer::triangle(colorcoe::red());
+        auto s = components::shape_renderer::triangle(colors::red());
         EXPECT_EQ(s.kind, shape::triangle);
-        EXPECT_EQ(s.color, colorcoe::red());
+        EXPECT_EQ(s.color, colors::red());
     }
 
     // Test 2: rectangle() produces the correct kind and color
     {
-        auto s = components::shape_renderer::rectangle(colorcoe::green());
+        auto s = components::shape_renderer::rectangle(colors::green());
         EXPECT_EQ(s.kind, shape::rectangle);
-        EXPECT_EQ(s.color, colorcoe::green());
+        EXPECT_EQ(s.color, colors::green());
     }
 
     // Test 3: box() produces the correct kind and color
     {
-        auto s = components::shape_renderer::box(colorcoe::blue());
+        auto s = components::shape_renderer::box(colors::blue());
         EXPECT_EQ(s.kind, shape::box);
-        EXPECT_EQ(s.color, colorcoe::blue());
+        EXPECT_EQ(s.color, colors::blue());
     }
 
     // Test 4: circle() produces the correct kind and color
     {
-        auto s = components::shape_renderer::circle(colorcoe::yellow());
+        auto s = components::shape_renderer::circle(colors::yellow());
         EXPECT_EQ(s.kind, shape::circle);
-        EXPECT_EQ(s.color, colorcoe::yellow());
+        EXPECT_EQ(s.color, colors::yellow());
     }
 
     // Test 5: sphere() produces the correct kind and color
     {
-        auto s = components::shape_renderer::sphere(colorcoe::white());
+        auto s = components::shape_renderer::sphere(colors::white());
         EXPECT_EQ(s.kind, shape::sphere);
-        EXPECT_EQ(s.color, colorcoe::white());
+        EXPECT_EQ(s.color, colors::white());
     }
 }

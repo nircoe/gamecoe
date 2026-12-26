@@ -1,19 +1,9 @@
+#include <gamecoe/utils/colors.hpp>
 #include <gamecoe/utils/error_handler.hpp>
-#include <colorcoe.hpp>
 #include <cstddef>
 
 namespace gamecoe
 {
-    bool color::operator==(const color &other) const noexcept
-    {
-        return m_red == other.m_red && m_green == other.m_green && m_blue == other.m_blue && m_alpha == other.m_alpha;
-    }
-
-    bool color::operator!=(const color &other) const noexcept
-    {
-        return !(*this == other);
-    }
-
     std::uint8_t color::red() const noexcept
     {
         return m_red;
@@ -61,8 +51,8 @@ namespace gamecoe
     std::expected<color, error> color::from_hex(const std::string &hex)
     {
         if (!hex.starts_with('#') || (hex.length() != 7 && hex.length() != 9))
-            return std::unexpected(detail::invalid_argument("color::from_hex(): The string argument should be in "
-                                                            "format of \"#RRGGBBAA\" or \"#RRGGBB\" in hexadecimal"));
+            return std::unexpected(internal::invalid_argument("color::from_hex(): The string argument should be in "
+                                                              "format of \"#RRGGBBAA\" or \"#RRGGBB\" in hexadecimal"));
 
         auto parse_hex_digit = [](char c) -> std::expected<std::uint8_t, error>
         {
@@ -73,8 +63,8 @@ namespace gamecoe
             else if ('a' <= c && c <= 'f')
                 return static_cast<std::uint8_t>(10U + (c - 'a'));
 
-            return std::unexpected(detail::invalid_argument("color::from_hex(): The string argument should be in "
-                                                            "format of \"#RRGGBBAA\" or \"#RRGGBB\" in hexadecimal"));
+            return std::unexpected(internal::invalid_argument("color::from_hex(): The string argument should be in "
+                                                              "format of \"#RRGGBBAA\" or \"#RRGGBB\" in hexadecimal"));
         };
 
         std::uint8_t values[4] = { 0U, 0U, 0U, 255U };

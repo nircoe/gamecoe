@@ -16,12 +16,12 @@ namespace gamecoe
     class sparse_set
     {
         // 1024 uint32_t entries fill one 4KB OS page.
-        static constexpr std::uint16_t PAGE_SIZE = 1024;
+        static constexpr std::uint16_t ENTITIES_PER_PAGE = 1024;
         // Mirrors entity::invalid()'s all-1s pattern,
         // safe for the same reason (create() can never produce this exact value).
         static constexpr std::uint32_t TOMBSTONE = std::numeric_limits<std::uint32_t>::max();
 
-        using page_type = std::array<std::uint32_t, PAGE_SIZE>;
+        using page_type = std::array<std::uint32_t, ENTITIES_PER_PAGE>;
         using page_ptr_type = std::unique_ptr<page_type>;
 
         std::vector<page_ptr_type> m_sparse;
@@ -30,8 +30,8 @@ namespace gamecoe
 
         // Generation is packed with the dense index in the sparse array,
         // so contains() never touches the dense array.
-        std::uint16_t index_in_page(entity e) const noexcept { return e.id() % PAGE_SIZE; }
-        std::uint32_t page_index(entity e) const noexcept { return e.id() / PAGE_SIZE; }
+        std::uint16_t index_in_page(entity e) const noexcept { return e.id() % ENTITIES_PER_PAGE; }
+        std::uint32_t page_index(entity e) const noexcept { return e.id() / ENTITIES_PER_PAGE; }
 
         std::uint32_t unpack_dense_index(std::uint32_t packed) const noexcept { return packed & entity::ID_MASK; }
         std::uint16_t unpack_generation(std::uint32_t packed) const noexcept { return packed >> entity::ID_BITS; }

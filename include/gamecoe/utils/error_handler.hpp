@@ -30,7 +30,7 @@
 
 namespace gamecoe
 {
-    namespace detail
+    namespace internal
     {
         // Logs every error it builds.
         [[nodiscard]] error make_error(error_code code, const std::string &message);
@@ -45,5 +45,5 @@ namespace gamecoe
 
         // Clears any existing API errors (currently only OpenGL supported)
         void clear_error();
-    } // namespace detail
+    } // namespace internal
 } // namespace gamecoe

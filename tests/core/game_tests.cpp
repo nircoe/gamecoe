@@ -7,6 +7,7 @@
 #include <gamecoe/core/game.hpp>
 #include <gamecoe/entity/command_buffer.hpp>
 #include <gamecoe/entity/entities.hpp>
+#include <gamecoe/utils/colors.hpp>
 #include <support/scene_id.hpp>
 #include <support/test_utils.hpp>
 #include <gtest/gtest.h>
@@ -1585,7 +1586,7 @@ TEST_F(GameMoveTests, MoveConstruction)
     // Test 1: move constructor doesn't double destroy
     {
         test_utils::init_headless_gl();
-        auto result = game::create("GameMoveTests.MoveConstructorNoDoubleDestroy", 320, 240, colorcoe::red());
+        auto result = game::create("GameMoveTests.MoveConstructorNoDoubleDestroy", 320, 240, colors::red());
         SKIP_IF_NO_GAME(result);
 
         game moved(std::move(*result));
@@ -1593,7 +1594,7 @@ TEST_F(GameMoveTests, MoveConstruction)
         // Different from create()'s default background_color, so this proves state actually
         // transferred, not just that nothing crashed - both destructors run cleanly at scope
         // exit with no double glfwTerminate()/logcoe::shutdown()/soundcoe::shutdown().
-        EXPECT_EQ(moved.background_color(), colorcoe::red());
+        EXPECT_EQ(moved.background_color(), colors::red());
     }
 
     // Test 2: moved-from game has no window
@@ -1685,10 +1686,10 @@ TEST_F(GameMoveTests, MovedFromGameGuardsAgainstUse)
     game &source = *result;
 
 #ifndef NDEBUG
-    EXPECT_DEATH(source.set_background_color(colorcoe::blue()), "called on a moved-from game");
+    EXPECT_DEATH(source.set_background_color(colors::blue()), "called on a moved-from game");
     EXPECT_DEATH(source.play(), "called on a moved-from game");
 #else
-    source.set_background_color(colorcoe::blue());
+    source.set_background_color(colors::blue());
     source.play();
 #endif
 }
@@ -1777,7 +1778,7 @@ TEST_F(GameMoveTests, MovedFromGameGuardsEveryPublicMethod)
 #else
     (void)source.entities();
     (void)const_source.entities();
-    EXPECT_EQ(const_source.background_color(), colorcoe::dark_slate_gray());
+    EXPECT_EQ(const_source.background_color(), colors::dark_slate_gray());
 
     source.set_log_level(logcoe::LogLevel::DEBUG);
     source.create_scene(scene_c, build_scene_c);

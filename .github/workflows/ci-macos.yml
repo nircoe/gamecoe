@@ -38,7 +38,7 @@ jobs:
         key: ccache-${{ runner.os }}-${{ matrix.compiler }}-${{
           hashFiles('cmake/glfw.cmake', 'cmake/glad.cmake', 'cmake/glm.cmake',
           'cmake/testcoe.cmake', 'cmake/logcoe.cmake', 'cmake/soundcoe.cmake') }}
-        restore-keys: ccache-${{ runner.os }}-${{ matrix.compiler }}-
+        restore-keys: ccache-${{ runner.os }}-${{ matrix.compiler }}
 
     - name: Configure CMake
       run: |

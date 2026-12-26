@@ -1,13 +1,19 @@
 #pragma once
 
 #include <gamecoe/utils/frustum.hpp>
+#include <gamecoe_config.hpp>
 #include <glm/glm.hpp>
+#include <cstdint>
 #include <type_traits>
 
 namespace gamecoe
 {
     namespace components
     {
+#if GAMECOE_HAS_UBO
+        constexpr std::uint32_t CAMERA_UBO_BINDING_POINT = 0;
+#endif
+
         // camera_system writes this every frame for an entity that has a camera. To use your own math, add only
         // camera_matrices and write it from your own system. A system that edits the engine's result, like a camera
         // shake, needs run_before("camera_system", "shake") or its changes are overwritten.

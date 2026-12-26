@@ -98,7 +98,7 @@ namespace gamecoe
 
         bool in_frozen_scene(entity e, const component_pool<components::scene_tag> *tags) const
         {
-            return detail::in_frozen_scene(e, tags, &m_frozen_scenes);
+            return internal::in_frozen_scene(e, tags, &m_frozen_scenes);
         }
 
         template <typename Pool, typename Func>
