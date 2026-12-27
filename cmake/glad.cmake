@@ -88,17 +88,7 @@ function(gamecoe_generate_glad)
         message(FATAL_ERROR "[gamecoe] ${GAMECOE_GRAPHICS_API} is not a supported graphics API")
     endif()
 
-    set(DEFAULT_VERSION_MAJOR OFF)
-    if(NOT DEFINED GAMECOE_GRAPHICS_VERSION_MAJOR)
-        set(DEFAULT_VERSION_MAJOR ON)
-    endif()
-
-    set(DEFAULT_VERSION_MINOR OFF)
-    if(NOT DEFINED GAMECOE_GRAPHICS_VERSION_MINOR)
-        set(DEFAULT_VERSION_MINOR ON)
-    endif()
-
-    if(DEFAULT_VERSION_MAJOR OR DEFAULT_VERSION_MINOR)
+    if(NOT DEFINED GAMECOE_GRAPHICS_VERSION_MAJOR AND NOT DEFINED GAMECOE_GRAPHICS_VERSION_MINOR)
         set(GAMECOE_GRAPHICS_VERSION_MAJOR 4)
         set(GAMECOE_GRAPHICS_VERSION_MAJOR 4 PARENT_SCOPE)
         set(GAMECOE_GRAPHICS_VERSION_MINOR 6)
@@ -106,6 +96,8 @@ function(gamecoe_generate_glad)
         message(STATUS "[gamecoe] Using default version ${GAMECOE_GRAPHICS_VERSION_MAJOR}.${GAMECOE_GRAPHICS_VERSION_MINOR}")
         message(STATUS "[gamecoe] Can be changed with \"set(GAMECOE_GRAPHICS_VERSION_MAJOR <major>)\" and \"set(GAMECOE_GRAPHICS_VERSION_MINOR <minor>)\"")
         message(STATUS "[gamecoe] Currently supported versions: OpenGL 3.0+") # TODO: Add more in the future
+    elseif(NOT DEFINED GAMECOE_GRAPHICS_VERSION_MAJOR OR NOT DEFINED GAMECOE_GRAPHICS_VERSION_MINOR)
+        message(FATAL_ERROR "[gamecoe] Set both GAMECOE_GRAPHICS_VERSION_MAJOR and GAMECOE_GRAPHICS_VERSION_MINOR, or neither")
     endif()
 
     set(CURRENT_GRAPHICS_VERSION "${GAMECOE_GRAPHICS_VERSION_MAJOR}.${GAMECOE_GRAPHICS_VERSION_MINOR}")
