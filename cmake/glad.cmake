@@ -118,6 +118,10 @@ function(gamecoe_generate_glad)
         message(FATAL_ERROR "[gamecoe] Only OpenGL \"core\" (version 3.2+) or \"compatibility\" profiles are supported")
     endif()
 
+    if(GAMECOE_GRAPHICS_PROFILE STREQUAL "core" AND CURRENT_GRAPHICS_VERSION VERSION_LESS "3.2")
+        message(FATAL_ERROR "[gamecoe] The \"core\" profile needs OpenGL 3.2+")
+    endif()
+
     message(STATUS "\n\n\n   [gamecoe] Using ${GAMECOE_GRAPHICS_API} ${CURRENT_GRAPHICS_VERSION} ${GAMECOE_GRAPHICS_PROFILE}\n\n")
 
     if(GAMECOE_GRAPHICS_API STREQUAL "OpenGL")
