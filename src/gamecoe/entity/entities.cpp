@@ -107,29 +107,37 @@ namespace gamecoe
 
             unlink_parent(current);
 
-            if (auto *kids = get_pool<components::children>()->try_get(current))
-                to_destroy.insert(to_destroy.end(), kids->handles.begin(), kids->handles.end());
+            if (auto *kids = get_pool<components::children>()->try_get(current)) to_destroy.append_range(kids->handles);
 
-            m_generations[current.id()]++;
-            bool exhausted = m_generations[current.id()] > entity::MAX_GENERATIONS;
-            GAMECOE_ASSERT_LOG(
-                !exhausted, "entities::destroy(): id's generation reached the maximum, permanently retiring this id");
-            if (!exhausted) m_recycle_ids.push_back(current.id());
+            release_id(current.id());
 
             for (auto &pool : m_pools)
                 if (pool) pool->remove(current);
         }
     }
 
+    void entities::release_id(std::uint32_t id)
+    {
+        m_generations[id]++;
+        if (m_generations[id] <= entity::MAX_GENERATIONS)
+            m_recycle_ids.push_back(id);
+        else
+            logcoe::warning("entities: retiring entity id " + std::to_string(id) +
+                            ", its generation reached the maximum");
+    }
+
     void entities::clear()
     {
-        m_pools.clear();
-        m_recycle_ids.clear();
-        m_generations.clear();
-        m_self_active.clear();
+        // Ids and generations are kept, so an old handle never matches a new entity
+        if (auto *transforms = find_pool<components::transform>())
+            transforms->for_each_all([this](entity e, auto &) { release_id(e.id()); });
+
+        // The pools themselves stay, an extraction holds pointers to them
+        for (auto &pool : m_pools)
+            if (pool) pool->clear();
+
         m_paused_scenes.clear();
         m_frozen_scenes.clear();
-        m_current_entity_id = 0;
         logcoe::info("entities::clear(): cleared all entities");
     }
 
@@ -228,12 +236,12 @@ namespace gamecoe
 
     bool entities::is_scene_paused(scene_id id) const
     {
-        return std::find(m_paused_scenes.begin(), m_paused_scenes.end(), id) != m_paused_scenes.end();
+        return std::ranges::contains(m_paused_scenes, id);
     }
 
     bool entities::is_scene_frozen(scene_id id) const
     {
-        return std::find(m_frozen_scenes.begin(), m_frozen_scenes.end(), id) != m_frozen_scenes.end();
+        return std::ranges::contains(m_frozen_scenes, id);
     }
 
     bool entities::is_frozen(entity e) const
@@ -364,8 +372,7 @@ namespace gamecoe
             else
                 scene_tag_pool.add(current, is_active(current), *target_tag);
 
-            if (auto *kids = children_pool->try_get(current))
-                to_retag.insert(to_retag.end(), kids->handles.begin(), kids->handles.end());
+            if (auto *kids = children_pool->try_get(current)) to_retag.append_range(kids->handles);
         }
     }
 

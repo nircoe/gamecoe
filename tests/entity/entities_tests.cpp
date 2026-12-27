@@ -172,38 +172,30 @@ TEST_F(EntitiesTests, EntityLifecycle)
 }
 
 //==============================================================================
-//                Recycle Generation Overflow (destroy()-side guard)
+//                         Recycle Generation Overflow
 //==============================================================================
 
-#ifndef NDEBUG
-TEST_F(EntitiesTests, RecycleGenerationOverflowIsGuarded)
+namespace
 {
-    mgr.clear();
-    entity e = mgr.create();
-
-    // Drive this one id's generation up to MAX_GENERATIONS by repeatedly recycling it: as the
-    // only entity in the recycle stack, each destroy()/create() pair recycles the same id (LIFO
-    // via m_recycle_ids.back()/pop_back()).
-    for (std::uint16_t gen = 0; gen < entity::MAX_GENERATIONS; ++gen)
+    // Leaves a live entity on its id's last generation. Each destroy()/create() pair gets the same
+    // id back, because recycled ids are reused last in, first out.
+    entity use_up_id(entities &mgr)
     {
-        mgr.destroy(e);
-        e = mgr.create();
+        entity e = mgr.create();
+        for (std::uint16_t gen = 0; gen < entity::MAX_GENERATIONS; ++gen)
+        {
+            mgr.destroy(e);
+            e = mgr.create();
+        }
+        return e;
     }
+} // namespace
 
-    EXPECT_DEATH(mgr.destroy(e), "id's generation reached the maximum");
-}
-#else
 TEST_F(EntitiesTests, RecycleGenerationOverflowRetiresId)
 {
     mgr.clear();
-    entity e = mgr.create();
+    entity e = use_up_id(mgr);
     std::uint32_t id = e.id();
-
-    for (std::uint16_t gen = 0; gen < entity::MAX_GENERATIONS; ++gen)
-    {
-        mgr.destroy(e);
-        e = mgr.create();
-    }
 
     mgr.destroy(e);
 
@@ -211,7 +203,58 @@ TEST_F(EntitiesTests, RecycleGenerationOverflowRetiresId)
     for (int i = 0; i < 100; ++i)
         EXPECT_NE(mgr.create().id(), id);
 }
-#endif
+
+//==============================================================================
+//                        Handles Across clear()
+//==============================================================================
+
+TEST_F(EntitiesTests, ClearRejectsOldHandles)
+{
+    entity retired = use_up_id(mgr);
+    mgr.destroy(retired);
+    entity last_generation = use_up_id(mgr);
+    entity live = mgr.create();
+    entity inactive = mgr.create();
+    mgr.deactivate(inactive);
+    entity destroyed = mgr.create();
+    mgr.destroy(destroyed);
+
+    const std::array<entity, 5> old_handles{ retired, last_generation, live, inactive, destroyed };
+    std::vector<entity> new_handles;
+
+    // Test 1: old handles stay invalid after more entities than before are created
+    {
+        mgr.clear();
+        EXPECT_EQ(mgr.size(), 0u);
+
+        for (int i = 0; i < 10; ++i)
+            new_handles.push_back(mgr.create());
+
+        for (entity old : old_handles)
+            EXPECT_FALSE(mgr.valid(old));
+
+        for (entity e : new_handles)
+        {
+            EXPECT_TRUE(mgr.is_active(e));
+            EXPECT_NE(e.id(), retired.id());
+            EXPECT_NE(e.id(), last_generation.id());
+        }
+    }
+
+    // Test 2: a second clear() keeps the handles from both rounds invalid
+    {
+        mgr.clear();
+
+        for (int i = 0; i < 20; ++i)
+            mgr.create();
+
+        for (entity old : old_handles)
+            EXPECT_FALSE(mgr.valid(old));
+
+        for (entity old : new_handles)
+            EXPECT_FALSE(mgr.valid(old));
+    }
+}
 
 //==============================================================================
 //                        Move Semantics
@@ -243,6 +286,45 @@ TEST_F(EntitiesTests, MoveConstructorResetsMovedFromCounter)
     entity fresh = source.create();
     EXPECT_TRUE(source.valid(fresh));
     EXPECT_EQ(source.size(), 1u);
+}
+
+//==============================================================================
+//                        const T Lookups
+//==============================================================================
+
+TEST_F(EntitiesTests, ConstComponentLookups)
+{
+    entity e = mgr.create();
+    mgr.add_component<position>(e, position{ 1.0f, 2.0f, 3.0f });
+    const entities &const_mgr = mgr;
+
+    // Test 1: get_component() and has_component() find the pool of T
+    {
+        static_assert(std::is_same_v<decltype(mgr.get_component<const position>(e)), const position *>);
+        static_assert(std::is_same_v<decltype(const_mgr.get_component<const position>(e)), const position *>);
+
+        const position *expected = mgr.get_component<position>(e);
+        EXPECT_TRUE(mgr.has_component<const position>(e));
+        EXPECT_EQ(mgr.get_component<const position>(e), expected);
+        EXPECT_EQ(const_mgr.get_component<const position>(e), expected);
+    }
+
+    // Test 2: for_each() and for_each_all() pass const T, also from a const manager
+    {
+        int visited = 0;
+        const auto check = [&visited](entity, auto &component)
+        {
+            static_assert(std::is_same_v<decltype(component), const position &>);
+            ++visited;
+        };
+        mgr.for_each<const position>(check);
+        mgr.for_each_all<const position>(check);
+        const_mgr.for_each<const position>(check);
+        const_mgr.for_each_all<const position>(check);
+        const_mgr.for_each<position>(check);
+        const_mgr.for_each_all<position>(check);
+        EXPECT_EQ(visited, 6);
+    }
 }
 
 //==============================================================================

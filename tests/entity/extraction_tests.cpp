@@ -2,8 +2,10 @@
 #include <support/scene_id.hpp>
 #include <support/test_utils.hpp>
 #include <gtest/gtest.h>
+#include <cstddef>
 #include <tuple>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 using namespace gamecoe;
@@ -697,3 +699,210 @@ TEST_F(ExtractionTests, IteratorProtocol)
         EXPECT_EQ(empty_extracted.begin(), empty_extracted.end());
     }
 }
+
+//==============================================================================
+//                        Values Across Mixed Pools
+//==============================================================================
+
+TEST_F(ExtractionTests, ValuesAcrossMixedPools)
+{
+    constexpr scene_id s1 = scene_id::test_scene1;
+    constexpr scene_id s2 = scene_id::test_scene2;
+
+    // Pools are filled in different orders and some entities miss a component, so an entity sits at a
+    // different place in each pool. Every value is built from the entity's number.
+    std::vector<entity> all;
+    for (int i = 0; i < 60; ++i)
+        all.push_back(mgr.create({}, i % 5 == 0 ? s1 : s2));
+
+    for (int i = 0; i < 60; ++i)
+        mgr.add_component<transform>(all[i], transform{ static_cast<float>(i), 0.0f, 0.0f });
+    for (int i = 59; i >= 0; --i)
+        if (i % 4 != 0) mgr.add_component<velocity>(all[i], velocity{ static_cast<float>(i), 0.0f, 0.0f });
+    for (int i = 30; i < 90; ++i)
+        if (i % 3 != 0) mgr.add_component<health>(all[i % 60], health{ i % 60 });
+
+    for (int i = 0; i < 60; i += 7)
+        mgr.deactivate(all[i]);
+    for (int i = 3; i < 60; i += 11)
+        mgr.destroy(all[i]);
+    mgr.set_scene_frozen(s1, true);
+
+    std::vector<entity> expected_two, expected_two_with_frozen, expected_three;
+    for (int i = 0; i < 60; ++i)
+    {
+        const bool alive = i % 7 != 0 && i % 11 != 3;
+        const bool frozen = i % 5 == 0;
+        if (!alive || i % 4 == 0) continue;
+
+        expected_two_with_frozen.push_back(all[i]);
+        if (!frozen) expected_two.push_back(all[i]);
+        if (!frozen && i % 3 != 0) expected_three.push_back(all[i]);
+    }
+
+    // Test 1: two components
+    {
+        std::vector<entity> found;
+        for (auto [e, t, v] : mgr.extract<transform, velocity>())
+        {
+            found.push_back(e);
+            EXPECT_EQ(t, *mgr.get_component<transform>(e));
+            EXPECT_EQ(v, *mgr.get_component<velocity>(e));
+            EXPECT_EQ(all[static_cast<std::size_t>(t.x)], e);
+            EXPECT_EQ(all[static_cast<std::size_t>(v.dx)], e);
+        }
+        EXPECT_EQ(sorted(found), sorted(expected_two));
+    }
+
+    // Test 2: two components, frozen entities included
+    {
+        std::vector<entity> found;
+        for (auto [e, t, v] : mgr.extract_with_frozen<transform, velocity>())
+        {
+            found.push_back(e);
+            EXPECT_EQ(all[static_cast<std::size_t>(t.x)], e);
+            EXPECT_EQ(all[static_cast<std::size_t>(v.dx)], e);
+        }
+        EXPECT_EQ(sorted(found), sorted(expected_two_with_frozen));
+    }
+
+    // Test 3: three components
+    {
+        std::vector<entity> found;
+        for (auto [e, t, v, h] : mgr.extract<transform, const velocity, health>())
+        {
+            found.push_back(e);
+            EXPECT_EQ(all[static_cast<std::size_t>(t.x)], e);
+            EXPECT_EQ(all[static_cast<std::size_t>(v.dx)], e);
+            EXPECT_EQ(all[static_cast<std::size_t>(h.value)], e);
+        }
+        EXPECT_EQ(sorted(found), sorted(expected_three));
+    }
+}
+
+//==============================================================================
+//                        Changes During Iteration
+//==============================================================================
+
+TEST_F(ExtractionTests, AddComponentInsideLoop)
+{
+    std::vector<entity> all;
+    for (int i = 0; i < 4; ++i)
+        all.push_back(mgr.create());
+    for (int i = 0; i < 4; ++i)
+        mgr.add_component<transform>(all[i], transform{ static_cast<float>(i), 0.0f, 0.0f });
+    for (int i = 3; i >= 0; --i)
+        mgr.add_component<health>(all[i], health{ i });
+
+    // Both pools reallocate during the first step, the later steps must read from the new place
+    const transform *before = mgr.get_component<transform>(all[3]);
+    std::vector<entity> found;
+    for (auto [e, t, h] : mgr.extract<transform, health>())
+    {
+        found.push_back(e);
+        EXPECT_EQ(all[static_cast<std::size_t>(t.x)], e);
+        EXPECT_EQ(all[static_cast<std::size_t>(h.value)], e);
+
+        if (found.size() > 1) continue;
+        for (int i = 0; i < 1000; ++i)
+        {
+            entity other = mgr.create();
+            mgr.add_component<transform>(other, transform{ -1.0f, 0.0f, 0.0f });
+            mgr.add_component<health>(other, health{ -1 });
+        }
+    }
+
+    EXPECT_NE(mgr.get_component<transform>(all[3]), before);
+    EXPECT_EQ(sorted(found), sorted(all));
+}
+
+#ifdef NDEBUG
+// Debug asserts on the first index past the shrunk pool
+TEST_F(ExtractionTests, RemoveComponentInsideLoop)
+{
+    for (int i = 0; i < 10; ++i)
+        mgr.add_component<health>(mgr.create(), health{ i });
+
+    std::size_t count = 0;
+    for ([[maybe_unused]] auto [e, h] : mgr.extract<health>())
+    {
+        mgr.remove_component<health>(e);
+        ++count;
+    }
+    EXPECT_GT(count, 0u);
+    EXPECT_EQ(entities_of(mgr.extract<health>()).size(), 10u - count);
+}
+#endif
+
+//==============================================================================
+//                        Const Components
+//==============================================================================
+
+TEST_F(ExtractionTests, ConstComponentsFromConstEntities)
+{
+    entity e = mgr.create();
+    mgr.add_component<health>(e, health{ 7 });
+    const entities &const_mgr = std::as_const(mgr);
+
+    const auto check = [e](auto &&view)
+    {
+        int visited = 0;
+        for (auto [found, hp] : view)
+        {
+            static_assert(std::is_same_v<decltype(hp), const health &>);
+            EXPECT_EQ(found, e);
+            EXPECT_EQ(hp.value, 7);
+            ++visited;
+        }
+        EXPECT_EQ(visited, 1);
+    };
+
+    // Test 1: asked for as const T
+    {
+        check(const_mgr.extract<const health>());
+        check(const_mgr.extract_with_frozen<const health>());
+    }
+
+    // Test 2: asked for as T
+    {
+        check(const_mgr.extract<health>());
+        check(const_mgr.extract_with_frozen<health>());
+    }
+}
+
+#ifndef NDEBUG
+TEST_F(ExtractionTests, ReadingMovedComponentAsserts)
+{
+    std::vector<entity> all;
+    for (int i = 0; i < 3; ++i)
+    {
+        all.push_back(mgr.create());
+        mgr.add_component<health>(all.back(), health{ i });
+    }
+
+    // Test 1: deactivating another entity moves the current one
+    {
+        auto view = mgr.extract<health>();
+        auto it = view.begin();
+        ++it;
+        ++it;
+        mgr.deactivate(all[0]);
+        EXPECT_DEATH(*it, "the current components were moved or removed");
+    }
+
+    // Test 2: adding to other entities reallocates the pool
+    {
+        auto view = mgr.extract<health>();
+        auto it = view.begin();
+        for (int i = 0; i < 1000; ++i)
+            mgr.add_component<health>(mgr.create(), health{ i });
+        EXPECT_DEATH(*it, "the current components were moved or removed");
+    }
+
+    // Test 3: the end iterator
+    {
+        auto view = mgr.extract<health>();
+        EXPECT_DEATH(*view.end(), "the current components were moved or removed");
+    }
+}
+#endif

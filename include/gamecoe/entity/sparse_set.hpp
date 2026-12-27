@@ -177,8 +177,11 @@ namespace gamecoe
         {
             auto page_i = page_index(e);
 
-            return page_i < m_sparse.size() && m_sparse[page_i] &&
-                   unpack_generation((*m_sparse[page_i])[index_in_page(e)]) == e.generation();
+            if (page_i >= m_sparse.size() || !m_sparse[page_i]) return false;
+
+            // TOMBSTONE's generation bits match invalid()'s, so an empty slot needs its own check
+            std::uint32_t packed = (*m_sparse[page_i])[index_in_page(e)];
+            return packed != TOMBSTONE && unpack_generation(packed) == e.generation();
         }
 
         [[nodiscard]] entity get_entity_at_index(std::size_t index) const noexcept

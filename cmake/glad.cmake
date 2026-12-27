@@ -70,9 +70,8 @@ function(gamecoe_generate_glad)
 
     FetchContent_Declare(
         GLAD
-        GIT_REPOSITORY https://github.com/Dav1dde/glad.git
-        GIT_TAG v2.0.8
-        GIT_SHALLOW TRUE
+        URL https://github.com/Dav1dde/glad/archive/refs/tags/v2.0.8.tar.gz
+        URL_HASH SHA256=44f06f9195427c7017f5028d0894f57eb216b0a8f7c4eda7ce883732aeb2d0fc
     )
     FetchContent_MakeAvailable(glad)
 
@@ -85,21 +84,11 @@ function(gamecoe_generate_glad)
         message(STATUS "[gamecoe] Using default graphics API - ${GAMECOE_GRAPHICS_API}")
         message(STATUS "[gamecoe] Can be changed with \"set(GAMECOE_GRAPHICS_API <API>)\"")
         message(STATUS "[gamecoe] Options are \"OpenGL\" (\"Vulkan\" not supported yet)")
-    elseif(GAMECOE_GRAPHICS_API NOT STREQUAL "OpenGL") # TODO: Change when adding Vulkan support
+    elseif(NOT GAMECOE_GRAPHICS_API STREQUAL "OpenGL") # TODO: Change when adding Vulkan support
         message(FATAL_ERROR "[gamecoe] ${GAMECOE_GRAPHICS_API} is not a supported graphics API")
     endif()
 
-    set(DEFAULT_VERSION_MAJOR OFF)
-    if(NOT DEFINED GAMECOE_GRAPHICS_VERSION_MAJOR)
-        set(DEFAULT_VERSION_MAJOR ON)
-    endif()
-
-    set(DEFAULT_VERSION_MINOR OFF)
-    if(NOT DEFINED GAMECOE_GRAPHICS_VERSION_MINOR)
-        set(DEFAULT_VERSION_MINOR ON)
-    endif()
-
-    if(DEFAULT_VERSION_MAJOR OR DEFAULT_VERSION_MINOR)
+    if(NOT DEFINED GAMECOE_GRAPHICS_VERSION_MAJOR AND NOT DEFINED GAMECOE_GRAPHICS_VERSION_MINOR)
         set(GAMECOE_GRAPHICS_VERSION_MAJOR 4)
         set(GAMECOE_GRAPHICS_VERSION_MAJOR 4 PARENT_SCOPE)
         set(GAMECOE_GRAPHICS_VERSION_MINOR 6)
@@ -107,6 +96,8 @@ function(gamecoe_generate_glad)
         message(STATUS "[gamecoe] Using default version ${GAMECOE_GRAPHICS_VERSION_MAJOR}.${GAMECOE_GRAPHICS_VERSION_MINOR}")
         message(STATUS "[gamecoe] Can be changed with \"set(GAMECOE_GRAPHICS_VERSION_MAJOR <major>)\" and \"set(GAMECOE_GRAPHICS_VERSION_MINOR <minor>)\"")
         message(STATUS "[gamecoe] Currently supported versions: OpenGL 3.0+") # TODO: Add more in the future
+    elseif(NOT DEFINED GAMECOE_GRAPHICS_VERSION_MAJOR OR NOT DEFINED GAMECOE_GRAPHICS_VERSION_MINOR)
+        message(FATAL_ERROR "[gamecoe] Set both GAMECOE_GRAPHICS_VERSION_MAJOR and GAMECOE_GRAPHICS_VERSION_MINOR, or neither")
     endif()
 
     set(CURRENT_GRAPHICS_VERSION "${GAMECOE_GRAPHICS_VERSION_MAJOR}.${GAMECOE_GRAPHICS_VERSION_MINOR}")
@@ -118,13 +109,17 @@ function(gamecoe_generate_glad)
         if(CURRENT_GRAPHICS_VERSION VERSION_GREATER_EQUAL "3.2")
             set(GAMECOE_GRAPHICS_PROFILE "core")
         else()
-            set(GAMECOE_GRAPHICS_PROFILE "compat")
+            set(GAMECOE_GRAPHICS_PROFILE "compatibility")
         endif()
         message(STATUS "[gamecoe] Using default profile: ${GAMECOE_GRAPHICS_PROFILE}")
         message(STATUS "[gamecoe] Can be changed with \"set(GAMECOE_GRAPHICS_PROFILE <profile>)\"")
-        message(STATUS "[gamecoe] Options are \"core\" (for OpenGL3.2+) and \"compat\"")
-    elseif((GAMECOE_GRAPHICS_PROFILE NOT STREQUAL "core") AND (GAMECOE_GRAPHICS_PROFILE NOT STREQUAL "compat"))
-        message(FATAL_ERROR "[gamecoe] Only OpenGL \"core\" (version 3.2+) or \"compat\" profiles are supported")
+        message(STATUS "[gamecoe] Options are \"core\" (for OpenGL3.2+) and \"compatibility\"")
+    elseif((NOT GAMECOE_GRAPHICS_PROFILE STREQUAL "core") AND (NOT GAMECOE_GRAPHICS_PROFILE STREQUAL "compatibility"))
+        message(FATAL_ERROR "[gamecoe] Only OpenGL \"core\" (version 3.2+) or \"compatibility\" profiles are supported")
+    endif()
+
+    if(GAMECOE_GRAPHICS_PROFILE STREQUAL "core" AND CURRENT_GRAPHICS_VERSION VERSION_LESS "3.2")
+        message(FATAL_ERROR "[gamecoe] The \"core\" profile needs OpenGL 3.2+")
     endif()
 
     message(STATUS "\n\n\n   [gamecoe] Using ${GAMECOE_GRAPHICS_API} ${CURRENT_GRAPHICS_VERSION} ${GAMECOE_GRAPHICS_PROFILE}\n\n")
@@ -138,10 +133,6 @@ function(gamecoe_generate_glad)
         # set(GAMECOE_GRAPHICS_API "vulkan") # for GLAD generator
         # set(GAMECOE_USE_OPENGL 0 PARENT_SCOPE)
         # set(GAMECOE_USE_VULKAN 1 PARENT_SCOPE)
-    endif()
-
-    if(GAMECOE_GRAPHICS_PROFILE STREQUAL "compat")
-        set(GAMECOE_GRAPHICS_PROFILE "compatibility")
     endif()
 
     if(GAMECOE_GRAPHICS_PROFILE STREQUAL "core")

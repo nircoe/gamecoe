@@ -148,7 +148,7 @@ namespace gamecoe
                             {
                                 const std::vector<std::uint32_t> &ids =
                                     edges[(*path)[i - 1] * n + (*path)[i]].components;
-                                overrides.components.insert(overrides.components.end(), ids.begin(), ids.end());
+                                overrides.components.append_range(ids);
                             }
                             std::ranges::sort(overrides.components);
                             const auto duplicates = std::ranges::unique(overrides.components);
@@ -224,7 +224,7 @@ namespace gamecoe
                         for (std::size_t to : group)
                         {
                             const std::vector<std::uint32_t> &ids = edges[from * n + to].components;
-                            forced.components.insert(forced.components.end(), ids.begin(), ids.end());
+                            forced.components.append_range(ids);
                         }
                     }
                     std::ranges::sort(forced.components);

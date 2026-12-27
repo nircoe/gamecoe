@@ -323,9 +323,8 @@ namespace gamecoe
 
     void game::insert_active_scene_sorted(scene_id id, std::int8_t layer)
     {
-        auto pos =
-            std::upper_bound(m_active_scenes.begin(), m_active_scenes.end(), id,
-                             [this, layer](scene_id, scene_id b) { return layer < m_scenes.find(b)->second.layer; });
+        auto pos = std::ranges::upper_bound(m_active_scenes, layer, {},
+                                            [this](scene_id b) { return m_scenes.find(b)->second.layer; });
         m_active_scenes.insert(pos, id);
     }
 
@@ -620,7 +619,7 @@ namespace gamecoe
         std::size_t frozen_count = 0;
         for (scene_id id : m_active_scenes)
         {
-            if (std::find(keep.begin(), keep.end(), id) != keep.end()) continue;
+            if (std::ranges::contains(keep, id)) continue;
             if (m_entities.set_scene_frozen(id, true)) ++frozen_count;
         }
 
