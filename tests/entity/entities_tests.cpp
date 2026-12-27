@@ -175,20 +175,27 @@ TEST_F(EntitiesTests, EntityLifecycle)
 //                         Recycle Generation Overflow
 //==============================================================================
 
+namespace
+{
+    // Leaves a live entity on its id's last generation. Each destroy()/create() pair gets the same
+    // id back, because recycled ids are reused last in, first out.
+    entity use_up_id(entities &mgr)
+    {
+        entity e = mgr.create();
+        for (std::uint16_t gen = 0; gen < entity::MAX_GENERATIONS; ++gen)
+        {
+            mgr.destroy(e);
+            e = mgr.create();
+        }
+        return e;
+    }
+} // namespace
+
 TEST_F(EntitiesTests, RecycleGenerationOverflowRetiresId)
 {
     mgr.clear();
-    entity e = mgr.create();
+    entity e = use_up_id(mgr);
     std::uint32_t id = e.id();
-
-    // Drive this one id's generation up to MAX_GENERATIONS by repeatedly recycling it: as the
-    // only entity in the recycle stack, each destroy()/create() pair recycles the same id (LIFO
-    // via m_recycle_ids.back()/pop_back()).
-    for (std::uint16_t gen = 0; gen < entity::MAX_GENERATIONS; ++gen)
-    {
-        mgr.destroy(e);
-        e = mgr.create();
-    }
 
     mgr.destroy(e);
 
@@ -203,21 +210,9 @@ TEST_F(EntitiesTests, RecycleGenerationOverflowRetiresId)
 
 TEST_F(EntitiesTests, ClearRejectsOldHandles)
 {
-    // Leaves a live entity on its id's last generation
-    auto use_up_id = [this]()
-    {
-        entity e = mgr.create();
-        for (std::uint16_t gen = 0; gen < entity::MAX_GENERATIONS; ++gen)
-        {
-            mgr.destroy(e);
-            e = mgr.create();
-        }
-        return e;
-    };
-
-    entity retired = use_up_id();
+    entity retired = use_up_id(mgr);
     mgr.destroy(retired);
-    entity last_generation = use_up_id();
+    entity last_generation = use_up_id(mgr);
     entity live = mgr.create();
     entity inactive = mgr.create();
     mgr.deactivate(inactive);

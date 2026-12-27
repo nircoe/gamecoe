@@ -130,8 +130,7 @@ namespace gamecoe
     {
         // Ids and generations are kept, so an old handle never matches a new entity
         if (auto *transforms = find_pool<components::transform>())
-            for (std::size_t i = 0; i < transforms->size(); ++i)
-                release_id(transforms->get_entity_at_index(i).id());
+            transforms->for_each_all([this](entity e, auto &) { release_id(e.id()); });
 
         // The pools themselves stay, an extraction holds pointers to them
         for (auto &pool : m_pools)
