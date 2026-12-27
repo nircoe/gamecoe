@@ -85,7 +85,7 @@ function(gamecoe_generate_glad)
         message(STATUS "[gamecoe] Using default graphics API - ${GAMECOE_GRAPHICS_API}")
         message(STATUS "[gamecoe] Can be changed with \"set(GAMECOE_GRAPHICS_API <API>)\"")
         message(STATUS "[gamecoe] Options are \"OpenGL\" (\"Vulkan\" not supported yet)")
-    elseif(GAMECOE_GRAPHICS_API NOT STREQUAL "OpenGL") # TODO: Change when adding Vulkan support
+    elseif(NOT GAMECOE_GRAPHICS_API STREQUAL "OpenGL") # TODO: Change when adding Vulkan support
         message(FATAL_ERROR "[gamecoe] ${GAMECOE_GRAPHICS_API} is not a supported graphics API")
     endif()
 
@@ -123,7 +123,7 @@ function(gamecoe_generate_glad)
         message(STATUS "[gamecoe] Using default profile: ${GAMECOE_GRAPHICS_PROFILE}")
         message(STATUS "[gamecoe] Can be changed with \"set(GAMECOE_GRAPHICS_PROFILE <profile>)\"")
         message(STATUS "[gamecoe] Options are \"core\" (for OpenGL3.2+) and \"compat\"")
-    elseif((GAMECOE_GRAPHICS_PROFILE NOT STREQUAL "core") AND (GAMECOE_GRAPHICS_PROFILE NOT STREQUAL "compat"))
+    elseif((NOT GAMECOE_GRAPHICS_PROFILE STREQUAL "core") AND (NOT GAMECOE_GRAPHICS_PROFILE STREQUAL "compat"))
         message(FATAL_ERROR "[gamecoe] Only OpenGL \"core\" (version 3.2+) or \"compat\" profiles are supported")
     endif()
 
