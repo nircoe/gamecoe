@@ -117,6 +117,9 @@ namespace gamecoe
         // Returns true if child had a parent link that was removed, false if it had none.
         bool unlink_parent(entity child);
 
+        // Bumps id's generation, then recycles it, or retires it if the generation is used up.
+        void release_id(std::uint32_t id);
+
         // Re-tags root's subtree to target_tag, or clears the tag if target_tag is empty.
         // Stops at a node whose tag already matches, so it won't re-walk an already-correct subtree.
         void retag_subtree_scene(component_pool<components::scene_tag> &scene_tag_pool,
@@ -178,6 +181,7 @@ namespace gamecoe
         // True if e carries a scene_tag whose scene is frozen. Says nothing about whether e is active.
         [[nodiscard]] bool is_frozen(entity e) const;
 
+        // Every handle from before this call is invalid afterwards.
         void clear();
 
         [[nodiscard]] bool valid(entity e) const;

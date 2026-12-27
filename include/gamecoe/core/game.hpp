@@ -126,7 +126,7 @@ namespace gamecoe
         // The camera made by create(), global, at z = +10. Nothing brings it back once it's lost, which happens when:
         // - the game destroys it
         // - it's parented to a scene entity and that scene is unloaded. A follow camera should be your own entity.
-        // - entities().clear() is called. Old handles can then name a new entity, so set a new active camera after it.
+        // - entities().clear() is called. Set a new active camera after it.
         [[nodiscard]] entity default_camera() const;
 
         // The camera from set_active_camera() while it's active and has camera_matrices, otherwise the default camera.

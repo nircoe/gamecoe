@@ -198,6 +198,70 @@ TEST_F(EntitiesTests, RecycleGenerationOverflowRetiresId)
 }
 
 //==============================================================================
+//                        Handles Across clear()
+//==============================================================================
+
+TEST_F(EntitiesTests, ClearRejectsOldHandles)
+{
+    // Leaves a live entity on its id's last generation
+    auto use_up_id = [this]()
+    {
+        entity e = mgr.create();
+        for (std::uint16_t gen = 0; gen < entity::MAX_GENERATIONS; ++gen)
+        {
+            mgr.destroy(e);
+            e = mgr.create();
+        }
+        return e;
+    };
+
+    entity retired = use_up_id();
+    mgr.destroy(retired);
+    entity last_generation = use_up_id();
+    entity live = mgr.create();
+    entity inactive = mgr.create();
+    mgr.deactivate(inactive);
+    entity destroyed = mgr.create();
+    mgr.destroy(destroyed);
+
+    const std::array<entity, 5> old_handles{ retired, last_generation, live, inactive, destroyed };
+    std::vector<entity> new_handles;
+
+    // Test 1: old handles stay invalid after more entities than before are created
+    {
+        mgr.clear();
+        EXPECT_EQ(mgr.size(), 0u);
+
+        for (int i = 0; i < 10; ++i)
+            new_handles.push_back(mgr.create());
+
+        for (entity old : old_handles)
+            EXPECT_FALSE(mgr.valid(old));
+
+        for (entity e : new_handles)
+        {
+            EXPECT_TRUE(mgr.is_active(e));
+            EXPECT_NE(e.id(), retired.id());
+            EXPECT_NE(e.id(), last_generation.id());
+        }
+    }
+
+    // Test 2: a second clear() keeps the handles from both rounds invalid
+    {
+        mgr.clear();
+
+        for (int i = 0; i < 20; ++i)
+            mgr.create();
+
+        for (entity old : old_handles)
+            EXPECT_FALSE(mgr.valid(old));
+
+        for (entity old : new_handles)
+            EXPECT_FALSE(mgr.valid(old));
+    }
+}
+
+//==============================================================================
 //                        Move Semantics
 //==============================================================================
 

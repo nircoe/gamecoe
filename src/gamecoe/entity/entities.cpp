@@ -109,27 +109,36 @@ namespace gamecoe
 
             if (auto *kids = get_pool<components::children>()->try_get(current)) to_destroy.append_range(kids->handles);
 
-            m_generations[current.id()]++;
-            if (m_generations[current.id()] <= entity::MAX_GENERATIONS)
-                m_recycle_ids.push_back(current.id());
-            else
-                logcoe::warning("entities::destroy(): retiring entity id " + std::to_string(current.id()) +
-                                ", its generation reached the maximum");
+            release_id(current.id());
 
             for (auto &pool : m_pools)
                 if (pool) pool->remove(current);
         }
     }
 
+    void entities::release_id(std::uint32_t id)
+    {
+        m_generations[id]++;
+        if (m_generations[id] <= entity::MAX_GENERATIONS)
+            m_recycle_ids.push_back(id);
+        else
+            logcoe::warning("entities: retiring entity id " + std::to_string(id) +
+                            ", its generation reached the maximum");
+    }
+
     void entities::clear()
     {
-        m_pools.clear();
-        m_recycle_ids.clear();
-        m_generations.clear();
-        m_self_active.clear();
+        // Ids and generations are kept, so an old handle never matches a new entity
+        if (auto *transforms = find_pool<components::transform>())
+            for (std::size_t i = 0; i < transforms->size(); ++i)
+                release_id(transforms->get_entity_at_index(i).id());
+
+        // The pools themselves stay, an extraction holds pointers to them
+        for (auto &pool : m_pools)
+            if (pool) pool->clear();
+
         m_paused_scenes.clear();
         m_frozen_scenes.clear();
-        m_current_entity_id = 0;
         logcoe::info("entities::clear(): cleared all entities");
     }
 
