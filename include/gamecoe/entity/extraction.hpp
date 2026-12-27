@@ -35,8 +35,8 @@ namespace gamecoe
     // The iterator keeps pointers to the current entity's components and finds them again on every step.
     // Within one step, don't use the references or read *it again after add_component() or create() (the pool
     // can reallocate), or after remove_component(), deactivate(), destroy(), set_parent(), remove_parent(),
-    // remove_children() or pausing a scene (entries can move). Reading *it asserts in Debug if a component
-    // is no longer where it was found. Release doesn't check.
+    // remove_children(), pausing a scene (entries can move) or clear() (components are removed). Reading *it
+    // asserts in Debug if a component is no longer where it was found. Release doesn't check.
     template <typename... Components>
     class extraction
     {
