@@ -70,9 +70,8 @@ function(gamecoe_generate_glad)
 
     FetchContent_Declare(
         GLAD
-        GIT_REPOSITORY https://github.com/Dav1dde/glad.git
-        GIT_TAG v2.0.8
-        GIT_SHALLOW TRUE
+        URL https://github.com/Dav1dde/glad/archive/refs/tags/v2.0.8.tar.gz
+        URL_HASH SHA256=44f06f9195427c7017f5028d0894f57eb216b0a8f7c4eda7ce883732aeb2d0fc
     )
     FetchContent_MakeAvailable(glad)
 

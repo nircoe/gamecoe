@@ -22,9 +22,8 @@ function(gamecoe_fetch_soundcoe)
 
         FetchContent_Declare(
             soundcoe
-            GIT_REPOSITORY https://github.com/nircoe/soundcoe.git
-            GIT_TAG v0.1.0
-            GIT_SHALLOW TRUE
+            URL https://github.com/nircoe/soundcoe/archive/refs/tags/v0.1.0.tar.gz
+            URL_HASH SHA256=25f1b422ef3f009dde2de3d65e352f10a5cef45adbc60296f1d161657b3e792e
         )
         FetchContent_MakeAvailable(soundcoe)
     else()
