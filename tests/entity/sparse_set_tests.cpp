@@ -585,6 +585,15 @@ TEST_F(SparseSetTests, PagingBehavior)
     EXPECT_TRUE(set.contains(e5000));
 }
 
+TEST_F(SparseSetTests, InvalidEntityIsNeverContained)
+{
+    // The highest id shares a page with invalid(), so invalid()'s slot exists and is empty
+    set.insert(entity::create(entity::MAX_ENTITIES, 0), true);
+
+    EXPECT_FALSE(set.contains(entity::invalid()));
+    EXPECT_FALSE(set.index(entity::invalid()).has_value());
+}
+
 //==============================================================================
 //                        Clear and Reset
 //==============================================================================

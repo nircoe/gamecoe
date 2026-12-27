@@ -363,7 +363,7 @@ namespace gamecoe
         template <typename... Components>
         extraction<std::add_const_t<Components>...> extract() const
         {
-            return extraction<std::add_const_t<Components>...>(find_pool<std::remove_const_t<Components>>()...,
+            return extraction<std::add_const_t<Components>...>(find_pool<Components>()...,
                                                                find_pool<components::scene_tag>(), &m_frozen_scenes);
         }
 
@@ -382,8 +382,7 @@ namespace gamecoe
         template <typename... Components>
         extraction<std::add_const_t<Components>...> extract_with_frozen() const
         {
-            return extraction<std::add_const_t<Components>...>(find_pool<std::remove_const_t<Components>>()..., nullptr,
-                                                               nullptr);
+            return extraction<std::add_const_t<Components>...>(find_pool<Components>()..., nullptr, nullptr);
         }
     };
 } // namespace gamecoe

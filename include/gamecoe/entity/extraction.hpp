@@ -59,8 +59,6 @@ namespace gamecoe
             template <std::size_t... Is>
             entity get_current_entity(std::index_sequence<Is...>) const
             {
-                if (m_index >= m_extracted->m_smallest_pool_size) return entity::invalid();
-
                 entity e = entity::invalid();
 
                 (void)((Is == m_extracted->m_smallest_pool_index
@@ -100,7 +98,7 @@ namespace gamecoe
                     entity e = get_current_entity(std::index_sequence_for<Components...>{});
 
                     // A loop body that removes components can shrink the pool below the cached bound, e is
-                    // invalid there and a pool lookup can wrongly find it.
+                    // invalid there and the walked pool takes its slot without a lookup.
                     // The frozen list is read on every call, so a scene frozen mid-iteration is skipped from the
                     // next entity on.
                     if (e != entity::invalid() && find_components(e, std::index_sequence_for<Components...>{}) &&
