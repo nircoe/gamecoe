@@ -1058,6 +1058,34 @@ TEST_F(GameTests, AccessorsAndSceneLayers)
     EXPECT_EQ(g->scene_layer(scene_b), -128);
 }
 
+TEST_F(GameTests, CollisionLayerTable)
+{
+    for (int a = 0; a < 32; ++a)
+        for (int b = 0; b < 32; ++b)
+            EXPECT_TRUE(g->layers_collide(a, b));
+
+    // Test 1: a change works in both directions and touches no other pair
+    {
+        g->set_layers_collide(3, 31, false);
+        g->set_layers_collide(5, 5, false);
+        for (int a = 0; a < 32; ++a)
+            for (int b = 0; b < 32; ++b)
+            {
+                const bool separated = (a == 3 && b == 31) || (a == 31 && b == 3) || (a == 5 && b == 5);
+                EXPECT_EQ(g->layers_collide(a, b), !separated) << a << ", " << b;
+            }
+    }
+
+    // Test 2: and back on, from the other direction
+    {
+        g->set_layers_collide(31, 3, true);
+        g->set_layers_collide(5, 5, true);
+        EXPECT_TRUE(g->layers_collide(3, 31));
+        EXPECT_TRUE(g->layers_collide(31, 3));
+        EXPECT_TRUE(g->layers_collide(5, 5));
+    }
+}
+
 //==============================================================================
 //                        Guarded
 //==============================================================================
@@ -1228,12 +1256,14 @@ TEST_F(GameTests, SystemCallsGuarded)
         EXPECT_DEATH(g->register_system("dup", push_order(2)), "already registered");
         EXPECT_DEATH(g->register_system("", push_order(2)), "system name is empty");
         EXPECT_DEATH(g->register_system("transform_system", push_order(2)), "is reserved for the engine");
+        EXPECT_DEATH(g->register_system("collision_system", push_order(2)), "is reserved for the engine");
         EXPECT_DEATH(g->register_system("camera_system", push_order(2)), "is reserved for the engine");
 #else
         g->register_system("null", null_system);
         g->register_system("dup", push_order(2));
         g->register_system("", push_order(2));
         g->register_system("transform_system", push_order(2));
+        g->register_system("collision_system", push_order(2));
         g->register_system("camera_system", push_order(2));
 #endif
     }
@@ -1255,6 +1285,25 @@ TEST_F(GameTests, SystemCallsGuarded)
         EXPECT_EQ(g_system_order, (std::vector<int>{ 1, 3 }));
 #endif
     }
+}
+
+TEST_F(GameTests, CollisionLayersGuarded)
+{
+#ifndef NDEBUG
+    EXPECT_DEATH(g->set_layers_collide(32, 0, false), "layer is out of range");
+    EXPECT_DEATH(g->set_layers_collide(0, -1, false), "layer is out of range");
+    EXPECT_DEATH((void)g->layers_collide(256, 0), "layer is out of range");
+    EXPECT_DEATH((void)g->layers_collide(0, 32), "layer is out of range");
+#else
+    g->set_layers_collide(32, 0, false);
+    g->set_layers_collide(0, -1, false);
+    g->set_layers_collide(256, 0, false);
+    for (int layer = 0; layer < 32; ++layer)
+        EXPECT_TRUE(g->layers_collide(0, layer));
+    EXPECT_FALSE(g->layers_collide(256, 0));
+    EXPECT_FALSE(g->layers_collide(0, 32));
+    EXPECT_FALSE(g->layers_collide(-1, 0));
+#endif
 }
 
 TEST_F(GameTests, CreateEntityRequiresActiveScene)
@@ -1322,6 +1371,7 @@ TEST_F(GameMoveTests, MoveCarriesState)
         result->set_active_camera(camera);
         const entity queued = result->entities().create();
         result->queue_destroy(queued);
+        result->set_layers_collide(1, 2, false);
 
         game moved(std::move(*result));
         const game &source = *result;
@@ -1330,6 +1380,7 @@ TEST_F(GameMoveTests, MoveCarriesState)
         EXPECT_EQ(moved.background_color(), colors::red());
         EXPECT_EQ(moved.default_camera(), fallback);
         EXPECT_EQ(moved.active_camera(), camera);
+        EXPECT_FALSE(moved.layers_collide(1, 2));
 
         test_run_systems(moved);
         EXPECT_FALSE(moved.entities().valid(queued));
@@ -1395,6 +1446,8 @@ TEST_F(GameMoveTests, MovedFromGameGuarded)
     EXPECT_DEATH(source.freeze_all_except({ scene_a }), "called on a moved-from game");
     EXPECT_DEATH(source.unfreeze_all(), "called on a moved-from game");
     EXPECT_DEATH(source.set_scene_layer(scene_a, 1), "called on a moved-from game");
+    EXPECT_DEATH(source.set_layers_collide(1, 2, false), "called on a moved-from game");
+    EXPECT_DEATH((void)const_source.layers_collide(1, 2), "called on a moved-from game");
     EXPECT_DEATH((void)const_source.has_scene(scene_a), "called on a moved-from game");
     EXPECT_DEATH((void)const_source.is_scene_frozen(scene_a), "called on a moved-from game");
     EXPECT_DEATH((void)const_source.status(scene_a), "called on a moved-from game");
@@ -1414,6 +1467,9 @@ TEST_F(GameMoveTests, MovedFromGameGuarded)
     (void)const_source.entities();
     EXPECT_EQ(const_source.background_color(), colors::dark_slate_gray());
 
+    source.set_layers_collide(1, 2, false);
+    EXPECT_FALSE(const_source.layers_collide(1, 2));
+    EXPECT_TRUE(moved.layers_collide(1, 2));
     source.set_background_color(colors::blue());
     source.set_log_level(logcoe::LogLevel::DEBUG);
     source.create_scene(scene_c, build_scene_c);

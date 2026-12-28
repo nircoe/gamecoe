@@ -1706,6 +1706,27 @@ TEST_F(EntitiesTests, ScenePause)
         EXPECT_TRUE(mgr.is_active(after));
         EXPECT_EQ(mgr.scene_entities(scene_id::test_scene1).size(), 3u);
     }
+
+    // Test 10: is_paused() is about the scene only, not about an entity's own deactivate()
+    {
+        mgr.clear();
+
+        entity tagged = mgr.create({}, scene_id::test_scene1);
+        entity other = mgr.create({}, scene_id::test_scene2);
+        entity global = mgr.create();
+        mgr.deactivate(other);
+        mgr.set_scene_paused(scene_id::test_scene1, true);
+
+        EXPECT_TRUE(mgr.is_paused(tagged));
+        EXPECT_FALSE(mgr.is_paused(other));
+        EXPECT_FALSE(mgr.is_paused(global));
+
+        mgr.destroy(tagged);
+        EXPECT_FALSE(mgr.is_paused(tagged));
+
+        mgr.set_scene_paused(scene_id::test_scene1, false);
+        EXPECT_FALSE(mgr.is_paused(mgr.create({}, scene_id::test_scene1)));
+    }
 }
 
 //==============================================================================

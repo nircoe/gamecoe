@@ -9,55 +9,18 @@ using namespace gamecoe;
 
 class ShapeColliderTests : public ::testing::Test
 {
-protected:
-    components::shape_collider sc;
 };
 
 //==============================================================================
-//                        Default State
+//                        Shapes
 //==============================================================================
 
-TEST_F(ShapeColliderTests, DefaultState)
+TEST_F(ShapeColliderTests, DefaultAndFactories)
 {
-    // Test 1: Default-constructed shape_collider has invalid kind
-    {
-        EXPECT_EQ(sc.kind, shape::invalid);
-    }
-}
-
-//==============================================================================
-//                        Factory Functions
-//==============================================================================
-
-TEST_F(ShapeColliderTests, FactoryFunctions)
-{
-    // Test 1: triangle() produces the correct kind
-    {
-        auto s = components::shape_collider::triangle();
-        EXPECT_EQ(s.kind, shape::triangle);
-    }
-
-    // Test 2: rectangle() produces the correct kind
-    {
-        auto s = components::shape_collider::rectangle();
-        EXPECT_EQ(s.kind, shape::rectangle);
-    }
-
-    // Test 3: box() produces the correct kind
-    {
-        auto s = components::shape_collider::box();
-        EXPECT_EQ(s.kind, shape::box);
-    }
-
-    // Test 4: circle() produces the correct kind
-    {
-        auto s = components::shape_collider::circle();
-        EXPECT_EQ(s.kind, shape::circle);
-    }
-
-    // Test 5: sphere() produces the correct kind
-    {
-        auto s = components::shape_collider::sphere();
-        EXPECT_EQ(s.kind, shape::sphere);
-    }
+    EXPECT_EQ(components::shape_collider{}.kind, shape::invalid);
+    EXPECT_EQ(components::shape_collider::triangle().kind, shape::triangle);
+    EXPECT_EQ(components::shape_collider::rectangle().kind, shape::rectangle);
+    EXPECT_EQ(components::shape_collider::box().kind, shape::box);
+    EXPECT_EQ(components::shape_collider::circle().kind, shape::circle);
+    EXPECT_EQ(components::shape_collider::sphere().kind, shape::sphere);
 }

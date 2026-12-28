@@ -30,6 +30,7 @@ add_executable(gamecoe_tests
     system/scheduler_tests.cpp
     system/transform_system_tests.cpp
     system/camera_system_tests.cpp
+    system/collision_system_tests.cpp
 )
 
 target_link_libraries(gamecoe_tests
