@@ -82,6 +82,7 @@ namespace gamecoe
         std::vector<pending_scene_op> m_pending_scene_ops;
         std::vector<systems::entry> m_systems;
         std::vector<systems::scheduler::hint> m_system_hints;
+        std::vector<entity> m_destroy_queue;
         entity m_default_camera = entity::invalid();
         entity m_active_camera = entity::invalid();
         color m_background_color;
@@ -169,6 +170,14 @@ namespace gamecoe
         // Returns a snapshot of the scene's entities (active + inactive)
         [[nodiscard]] std::vector<entity> scene_entities(scene_id id) const;
 
+        // Destroys e and its children after the last system of the frame. Use it inside an extract() loop, or when
+        // others still need e this frame, and entities().destroy() elsewhere.
+        // e keeps colliding until then. In a collision callback, also call deactivate(e) to stop that. Its components
+        // stay readable, but it isn't drawn that frame and its children are deactivated too.
+        // Don't call deactivate() inside an extract() loop, the loop skips one entity and visits e twice.
+        // In a callback, other can already be dead. Check valid(other) before deactivate(other).
+        void queue_destroy(entity e);
+
         template <typename... Comps>
         entity create_entity(scene_id id,
                              components::transform initial_transform = components::transform{},
@@ -186,6 +195,9 @@ namespace gamecoe
         void run_before(std::string first, std::string second);
 
         void play();
+
+        // play() returns after the current frame, every system still runs in it. Called before play(), no frame runs.
+        void quit();
     };
 
     template <typename... Components, typename Func>

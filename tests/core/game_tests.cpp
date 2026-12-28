@@ -10,6 +10,7 @@
 #include <gamecoe/utils/colors.hpp>
 #include <support/scene_id.hpp>
 #include <support/test_utils.hpp>
+#include <GLFW/glfw3.h>
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <cstddef>
@@ -111,6 +112,17 @@ namespace
             g.load_scene(id);
             g.activate_scene(id);
         }
+    }
+
+    // Fails and closes the window after 10 frames, so a broken quit() can't hang the run
+    void add_watchdog(game &g)
+    {
+        g.register_system("watchdog", [frames = 0](game &) mutable
+        {
+            if (++frames < 10) return;
+            ADD_FAILURE() << "play() is still running after " << frames << " frames";
+            glfwSetWindowShouldClose(glfwGetCurrentContext(), GLFW_TRUE);
+        });
     }
 
     // Entities of the scene that for_each() reaches, so neither inactive nor frozen ones
@@ -773,6 +785,146 @@ TEST_F(GameTests, SystemUnloadsSceneMidFrame)
 }
 
 //==============================================================================
+//                        Quit
+//==============================================================================
+
+TEST_F(GameTests, QuitEndsPlayAfterTheFrame)
+{
+    int frames = 0;
+    int later_frames = 0;
+    add_watchdog(*g);
+    g->register_system("quitter", [&frames](game &game_)
+    {
+        if (++frames == 3) game_.quit();
+    });
+    g->register_system("later", [&later_frames](game &) { ++later_frames; });
+    g->run_before("quitter", "later");
+
+    g->play();
+
+    EXPECT_EQ(frames, 3);
+    EXPECT_EQ(later_frames, 3);
+}
+
+TEST_F(GameTests, QuitBeforePlayRunsNoFrame)
+{
+    g_system_order.clear();
+    add_watchdog(*g);
+    g->register_system("first", push_order(1));
+
+    g->quit();
+    g->play();
+
+    EXPECT_TRUE(g_system_order.empty());
+}
+
+TEST_F(GameTests, SecondPlayRejected)
+{
+    g_system_order.clear();
+    add_watchdog(*g);
+    g->register_system("first", push_order(1));
+    g->quit();
+    g->play();
+
+#ifndef NDEBUG
+    EXPECT_DEATH(g->play(), "already playing");
+#else
+    // With the close flag cleared, only the guard stops a frame
+    glfwSetWindowShouldClose(glfwGetCurrentContext(), GLFW_FALSE);
+    g->play();
+    EXPECT_TRUE(g_system_order.empty());
+#endif
+}
+
+//==============================================================================
+//                        Queued Destroy
+//==============================================================================
+
+TEST_F(GameTests, QueueDestroyInsideExtract)
+{
+    std::vector<entity> marked;
+    for (int i = 0; i < 3; ++i)
+    {
+        marked.push_back(g->entities().create());
+        g->entities().add_component<marker>(marked.back(), marker{ i });
+    }
+
+    std::size_t visits = 0;
+    std::size_t alive_later = 0;
+    g->register_system<const marker>("mark", [&visits](game &game_)
+    {
+        for (auto [e, value] : game_.entities().extract<const marker>())
+        {
+            ++visits;
+            game_.queue_destroy(e);
+            game_.queue_destroy(e);
+        }
+    });
+    g->register_system("check", [&](game &game_)
+    {
+        for (entity e : marked)
+            if (game_.entities().valid(e) && game_.entities().is_active(e)) ++alive_later;
+    });
+    g->run_before("mark", "check");
+
+    test_run_systems(*g);
+
+    EXPECT_EQ(visits, 3u);
+    EXPECT_EQ(alive_later, 3u);
+    for (entity e : marked)
+        EXPECT_FALSE(g->entities().valid(e));
+}
+
+TEST_F(GameTests, QueueDestroyFamiliesAndOldHandles)
+{
+    // Test 1: children go with their parent, a child unparented before the frame ends stays
+    {
+        const entity parent = g->entities().create();
+        const entity child = g->entities().create();
+        const entity leaver = g->entities().create();
+        g->entities().set_parent(child, parent);
+        g->entities().set_parent(leaver, parent);
+
+        g->queue_destroy(parent);
+        g->entities().remove_parent(leaver);
+        test_run_systems(*g);
+
+        EXPECT_FALSE(g->entities().valid(parent));
+        EXPECT_FALSE(g->entities().valid(child));
+        EXPECT_TRUE(g->entities().valid(leaver));
+    }
+
+    // Test 2: an invalid entity, and one destroyed by hand whose id is taken again
+    {
+        const entity gone = g->entities().create();
+        g->queue_destroy(entity::invalid());
+        g->queue_destroy(gone);
+        g->entities().destroy(gone);
+        const entity reused = g->entities().create();
+        ASSERT_EQ(reused.id(), gone.id());
+
+        test_run_systems(*g);
+
+        EXPECT_TRUE(g->entities().valid(reused));
+    }
+
+    // Test 3: a deactivated entity stays readable until the frame ends
+    {
+        const entity e = g->entities().create();
+        g->entities().add_component<marker>(e, marker{ 7 });
+        g->queue_destroy(e);
+        g->entities().deactivate(e);
+
+        const marker *value = g->entities().get_component<marker>(e);
+        ASSERT_NE(value, nullptr);
+        EXPECT_EQ(value->value, 7);
+
+        test_run_systems(*g);
+        EXPECT_FALSE(g->entities().valid(e));
+    }
+}
+
+//==============================================================================
 //                        Camera
 //==============================================================================
 
@@ -1168,6 +1320,8 @@ TEST_F(GameMoveTests, MoveCarriesState)
         const entity camera = result->entities().create();
         result->entities().add_component<components::camera>(camera);
         result->set_active_camera(camera);
+        const entity queued = result->entities().create();
+        result->queue_destroy(queued);
 
         game moved(std::move(*result));
         const game &source = *result;
@@ -1178,6 +1332,7 @@ TEST_F(GameMoveTests, MoveCarriesState)
         EXPECT_EQ(moved.active_camera(), camera);
 
         test_run_systems(moved);
+        EXPECT_FALSE(moved.entities().valid(queued));
         expect_scene(moved, scene_a, scene_status::active, 3, 3);
         EXPECT_EQ(g_system_order, (std::vector<int>{ 2, 1 }));
 
@@ -1251,7 +1406,9 @@ TEST_F(GameMoveTests, MovedFromGameGuarded)
     EXPECT_DEATH(source.set_active_camera(entity::invalid()), "called on a moved-from game");
     EXPECT_DEATH(source.register_system("moved", push_order(3)), "called on a moved-from game");
     EXPECT_DEATH(source.run_before("b", "a"), "called on a moved-from game");
+    EXPECT_DEATH(source.queue_destroy(entity::invalid()), "called on a moved-from game");
     EXPECT_DEATH(source.play(), "called on a moved-from game");
+    EXPECT_DEATH(source.quit(), "called on a moved-from game");
 #else
     (void)source.entities();
     (void)const_source.entities();
@@ -1287,7 +1444,9 @@ TEST_F(GameMoveTests, MovedFromGameGuarded)
 
     source.register_system("moved", push_order(3));
     source.run_before("b", "a");
+    source.queue_destroy(entity::invalid());
     source.play();
+    source.quit();
     test_run_systems(source);
     EXPECT_TRUE(g_system_order.empty());
 

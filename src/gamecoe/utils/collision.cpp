@@ -37,8 +37,6 @@ namespace gamecoe
                 const float x_length = glm::length(x);
                 const float y_length = glm::length(y);
 
-                if (!(std::abs(x.z) <= TOLERANCE * x_length) || !(std::abs(y.z) <= TOLERANCE * y_length)) return false;
-
                 return std::abs(x.x * y.y - x.y * y.x) > TOLERANCE * x_length * y_length;
             }
 

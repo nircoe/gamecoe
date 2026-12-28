@@ -137,9 +137,9 @@ namespace gamecoe
         : m_entities(std::move(other.m_entities)), m_window(std::move(other.m_window)),
           m_scenes(std::move(other.m_scenes)), m_active_scenes(std::move(other.m_active_scenes)),
           m_pending_scene_ops(std::move(other.m_pending_scene_ops)), m_systems(std::move(other.m_systems)),
-          m_system_hints(std::move(other.m_system_hints)), m_default_camera(other.m_default_camera),
-          m_active_camera(other.m_active_camera), m_background_color(other.m_background_color),
-          m_playing(other.m_playing)
+          m_system_hints(std::move(other.m_system_hints)), m_destroy_queue(std::move(other.m_destroy_queue)),
+          m_default_camera(other.m_default_camera), m_active_camera(other.m_active_camera),
+          m_background_color(other.m_background_color), m_playing(other.m_playing)
     {
         other.m_window.reset();
     }
@@ -385,6 +385,19 @@ namespace gamecoe
         GAMECOE_ASSERT_GUARD(has_scene(id), "game::scene_entities(): scene is not registered", std::vector<entity>{});
 
         return m_entities.scene_entities(id);
+    }
+
+    void game::queue_destroy(entity e)
+    {
+        GAMECOE_ASSERT_GUARD(m_window.has_value(), "game::queue_destroy(): called on a moved-from game");
+
+        if (!m_entities.valid(e))
+        {
+            logcoe::debug("game::queue_destroy(): entity already invalid, ignoring");
+            return;
+        }
+
+        m_destroy_queue.push_back(e);
     }
 
     void game::create_scene(scene_id id, scene_builder builder, int layer)
@@ -749,11 +762,17 @@ namespace gamecoe
     {
         for (systems::entry &entry : m_systems)
             entry.func(*this);
+
+        // An entity can be queued twice, or destroyed before we get here
+        for (entity e : m_destroy_queue)
+            if (m_entities.valid(e)) m_entities.destroy(e);
+        m_destroy_queue.clear();
     }
 
     void game::play()
     {
         GAMECOE_ASSERT_GUARD(m_window.has_value(), "game::play(): called on a moved-from game");
+        GAMECOE_ASSERT_GUARD(!m_playing, "game::play(): game is already playing");
 
         prepare_to_play();
 
@@ -770,5 +789,17 @@ namespace gamecoe
 
             soundcoe::update();
         }
+    }
+
+    void game::quit()
+    {
+        GAMECOE_ASSERT_GUARD(m_window.has_value(), "game::quit(): called on a moved-from game");
+
+        if (!m_playing)
+            logcoe::warning("game::quit(): called before play(), no frame will run");
+        else
+            logcoe::info("game::quit(): quitting");
+
+        m_window->close();
     }
 } // namespace gamecoe
