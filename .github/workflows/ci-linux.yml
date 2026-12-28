@@ -123,7 +123,8 @@ jobs:
     if: github.event.pull_request.draft == false || github.event_name == 'push'
     permissions:
       contents: read
-      pull-requests: write
+    outputs:
+      comment_ready: ${{ steps.comment.outcome == 'success' }}
     env:
       # Same software GL, headless setup and null audio as the build-and-test job
       GAMECOE_HEADLESS_GL_MAJOR: 4
@@ -212,17 +213,44 @@ jobs:
         } > comment.md
       shell: bash
 
-    # Fork PRs get a read-only token, so they can't comment. Dependabot PRs
-    # get one too, so both are skipped.
-    - name: Post PR comment
-      if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
-      uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
+    - name: Upload comment body
+      id: comment
+      uses: actions/upload-artifact@v7
       with:
-        header: coverage
+        name: coverage-comment
         path: comment.md
+        overwrite: true
+        if-no-files-found: error
 
-    # Fails last so the summary, report and comment are published first
+    # Fails last so the summary, report and comment body are uploaded first
     - name: Fail below the coverage floor
       if: steps.gcovr.outputs.status != '0'
       run: exit 1
       shell: bash
+
+  # Its own job, so the token that can write to the PR never sits next to the PR's code
+  coverage-comment:
+    name: Coverage comment
+    needs: coverage
+    runs-on: ubuntu-26.04
+    # !cancelled() so the comment is posted when the coverage floor fails that job.
+    # Fork PRs get a read-only token, so they can't comment. Dependabot PRs
+    # get one too, so both are skipped.
+    if: >-
+      !cancelled() && needs.coverage.outputs.comment_ready == 'true' &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    permissions:
+      pull-requests: write
+    steps:
+    - name: Download comment body
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: coverage-comment
+
+    - name: Post PR comment
+      uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
+      with:
+        header: coverage
+        path: comment.md
