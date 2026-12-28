@@ -378,6 +378,10 @@ TEST_F(GameTests, UnloadDestroysOnlyItsOwnEntities)
     expect_scene(*g, scene_a, scene_status::unloaded, 0, 0);
     expect_scene(*g, scene_b, scene_status::active, 2, 2);
 
+    // This freezes every scene still listed as active, which must not include the unloaded one
+    g->freeze_all_except(scene_b);
+    EXPECT_FALSE(g->is_scene_frozen(scene_a));
+
     EXPECT_FALSE(g->entities().valid(a1));
     EXPECT_FALSE(g->entities().valid(a2));
     EXPECT_FALSE(g->entities().valid(adopted_into_a));
