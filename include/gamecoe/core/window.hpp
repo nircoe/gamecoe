@@ -34,6 +34,7 @@ namespace gamecoe
                                                                  std::uint32_t height = 600);
 
         bool active();
+        void close();
 
         [[nodiscard]] float aspect_ratio() const noexcept;
     };

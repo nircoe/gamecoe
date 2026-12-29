@@ -106,9 +106,6 @@ namespace gamecoe
         // True if the scene is in m_paused_scenes.
         bool is_scene_paused(scene_id id) const;
 
-        // True if e carries a scene_tag whose scene is paused.
-        bool in_paused_scene(entity e) const;
-
         // self_active AND e's own scene not paused. Ignores the parent chain.
         bool own_active(entity e) const;
 
@@ -180,6 +177,9 @@ namespace gamecoe
 
         // True if e carries a scene_tag whose scene is frozen. Says nothing about whether e is active.
         [[nodiscard]] bool is_frozen(entity e) const;
+
+        // True if e carries a scene_tag whose scene is paused. An entity deactivated on its own is not paused.
+        [[nodiscard]] bool is_paused(entity e) const;
 
         // Every handle from before this call is invalid afterwards.
         void clear();

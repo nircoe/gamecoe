@@ -44,6 +44,20 @@ TEST_F(WindowTests, AspectRatio)
 }
 
 //==============================================================================
+//                        Close
+//==============================================================================
+
+TEST_F(WindowTests, Close)
+{
+    auto result = window::create("WindowTests.Close", 320, 240);
+    SKIP_IF_NO_WINDOW(result);
+
+    EXPECT_TRUE(result->active());
+    result->close();
+    EXPECT_FALSE(result->active());
+}
+
+//==============================================================================
 //                        Move Construction
 //==============================================================================
 

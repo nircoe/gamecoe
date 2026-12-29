@@ -1,6 +1,8 @@
 #include <gamecoe/component/camera.hpp>
 #include <gamecoe/component/camera_matrices.hpp>
+#include <gamecoe/component/collision_callbacks.hpp>
 #include <gamecoe/component/parent_child.hpp>
+#include <gamecoe/component/shape_collider.hpp>
 #include <gamecoe/core/game.hpp>
 #include <gamecoe/core/input.hpp>
 #include <gamecoe/core/time.hpp>
@@ -30,6 +32,7 @@ namespace gamecoe
     namespace
     {
         constexpr const char *TRANSFORM_SYSTEM_NAME = "transform_system";
+        constexpr const char *COLLISION_SYSTEM_NAME = "collision_system";
         constexpr const char *CAMERA_SYSTEM_NAME = "camera_system";
 
         bool g_game_alive = false;
@@ -52,6 +55,11 @@ namespace gamecoe
                 layer = std::clamp(layer, min_layer, max_layer);
             }
             return static_cast<std::int8_t>(layer);
+        }
+
+        bool is_collision_layer(int layer)
+        {
+            return layer >= 0 && layer < components::collision_layer::COUNT;
         }
 
         std::string join_names(const std::vector<std::string> &names, std::string_view separator)
@@ -137,9 +145,10 @@ namespace gamecoe
         : m_entities(std::move(other.m_entities)), m_window(std::move(other.m_window)),
           m_scenes(std::move(other.m_scenes)), m_active_scenes(std::move(other.m_active_scenes)),
           m_pending_scene_ops(std::move(other.m_pending_scene_ops)), m_systems(std::move(other.m_systems)),
-          m_system_hints(std::move(other.m_system_hints)), m_default_camera(other.m_default_camera),
-          m_active_camera(other.m_active_camera), m_background_color(other.m_background_color),
-          m_playing(other.m_playing)
+          m_system_hints(std::move(other.m_system_hints)), m_destroy_queue(std::move(other.m_destroy_queue)),
+          m_contact_pairs(std::move(other.m_contact_pairs)), m_default_camera(other.m_default_camera),
+          m_active_camera(other.m_active_camera), m_separated_layers(other.m_separated_layers),
+          m_background_color(other.m_background_color), m_playing(other.m_playing)
     {
         other.m_window.reset();
     }
@@ -378,6 +387,36 @@ namespace gamecoe
                       std::to_string(old_layer) + " to " + std::to_string(new_layer));
     }
 
+    void game::set_layers_collide(int a, int b, bool collide)
+    {
+        GAMECOE_ASSERT_GUARD(m_window.has_value(), "game::set_layers_collide(): called on a moved-from game");
+        GAMECOE_ASSERT_GUARD(is_collision_layer(a) && is_collision_layer(b),
+                             "game::set_layers_collide(): layer is out of range [0, 31]");
+
+        if (collide)
+        {
+            m_separated_layers[a] &= ~(1U << b);
+            m_separated_layers[b] &= ~(1U << a);
+        }
+        else
+        {
+            m_separated_layers[a] |= 1U << b;
+            m_separated_layers[b] |= 1U << a;
+        }
+
+        logcoe::debug(std::format("game::set_layers_collide(): layers {} and {} {}", a, b,
+                                  collide ? "collide" : "don't collide"));
+    }
+
+    bool game::layers_collide(int a, int b) const
+    {
+        GAMECOE_ASSERT_GUARD(m_window.has_value(), "game::layers_collide(): called on a moved-from game", false);
+        GAMECOE_ASSERT_GUARD(is_collision_layer(a) && is_collision_layer(b),
+                             "game::layers_collide(): layer is out of range [0, 31]", false);
+
+        return (m_separated_layers[a] & (1U << b)) == 0;
+    }
+
     std::vector<entity> game::scene_entities(scene_id id) const
     {
         GAMECOE_ASSERT_GUARD(m_window.has_value(), "game::scene_entities(): called on a moved-from game",
@@ -385,6 +424,19 @@ namespace gamecoe
         GAMECOE_ASSERT_GUARD(has_scene(id), "game::scene_entities(): scene is not registered", std::vector<entity>{});
 
         return m_entities.scene_entities(id);
+    }
+
+    void game::queue_destroy(entity e)
+    {
+        GAMECOE_ASSERT_GUARD(m_window.has_value(), "game::queue_destroy(): called on a moved-from game");
+
+        if (!m_entities.valid(e))
+        {
+            logcoe::debug("game::queue_destroy(): entity already invalid, ignoring");
+            return;
+        }
+
+        m_destroy_queue.push_back(e);
     }
 
     void game::create_scene(scene_id id, scene_builder builder, int layer)
@@ -680,7 +732,14 @@ namespace gamecoe
         if (m_systems.empty())
             logcoe::warning("game::prepare_to_play(): no systems registered, only the engine's own systems will run");
 
-        // The engine's systems are added last on purpose. When systems depend on each other the scheduler starts with
+        // Goes first, so the scheduler picks it as soon as everything it reads is written. Added last, every system
+        // that reads world_transform would run before it.
+        m_systems.insert(m_systems.begin(),
+                         systems::create<const components::world_transform, const components::shape_collider,
+                                         const components::collision_layer, const components::collision_callbacks>(
+                             COLLISION_SYSTEM_NAME, systems::collision_system));
+
+        // The other two are added last on purpose. When systems depend on each other the scheduler starts with
         // the earliest one, so a system that aims with world_transform runs first and its change shows in the same
         // frame.
         m_systems.push_back(
@@ -689,6 +748,10 @@ namespace gamecoe
         m_systems.push_back(
             systems::create<const components::world_transform, const components::camera, components::camera_matrices>(
                 CAMERA_SYSTEM_NAME, systems::camera_system));
+
+        // Without this, a game's run_before(collision_system, x) can put collision_system in front of transform_system
+        // when x writes transform, and contacts would be found on last frame's positions.
+        hints.push_back({ TRANSFORM_SYSTEM_NAME, COLLISION_SYSTEM_NAME });
 
         std::vector<systems::scheduler::node> nodes;
         nodes.reserve(m_systems.size());
@@ -718,8 +781,10 @@ namespace gamecoe
         GAMECOE_ASSERT_GUARD(static_cast<bool>(entry_.func), "game::register_system(): system function is null");
         GAMECOE_ASSERT_GUARD(!entry_.name.empty(), "game::register_system(): system name is empty");
         GAMECOE_ASSERT_GUARD(
-            entry_.name != TRANSFORM_SYSTEM_NAME && entry_.name != CAMERA_SYSTEM_NAME,
-            "game::register_system(): name is reserved for the engine (transform_system, camera_system)");
+            entry_.name != TRANSFORM_SYSTEM_NAME && entry_.name != COLLISION_SYSTEM_NAME &&
+                entry_.name != CAMERA_SYSTEM_NAME,
+            "game::register_system(): name is reserved for the engine (transform_system, collision_system, "
+            "camera_system)");
 
         const bool duplicate = std::ranges::any_of(m_systems, [&entry_](const systems::entry &existing)
         { return existing.name == entry_.name; });
@@ -749,11 +814,17 @@ namespace gamecoe
     {
         for (systems::entry &entry : m_systems)
             entry.func(*this);
+
+        // An entity can be queued twice, or destroyed before we get here
+        for (entity e : m_destroy_queue)
+            if (m_entities.valid(e)) m_entities.destroy(e);
+        m_destroy_queue.clear();
     }
 
     void game::play()
     {
         GAMECOE_ASSERT_GUARD(m_window.has_value(), "game::play(): called on a moved-from game");
+        GAMECOE_ASSERT_GUARD(!m_playing, "game::play(): game is already playing");
 
         prepare_to_play();
 
@@ -766,9 +837,21 @@ namespace gamecoe
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 #endif
             run_systems();
-            // Rendering and collision wire in here later.
+            // Rendering wires in here later.
 
             soundcoe::update();
         }
+    }
+
+    void game::quit()
+    {
+        GAMECOE_ASSERT_GUARD(m_window.has_value(), "game::quit(): called on a moved-from game");
+
+        if (!m_playing)
+            logcoe::warning("game::quit(): called before play(), no frame will run");
+        else
+            logcoe::info("game::quit(): quitting");
+
+        m_window->close();
     }
 } // namespace gamecoe

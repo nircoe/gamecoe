@@ -251,10 +251,10 @@ namespace gamecoe
 
     bool entities::own_active(entity e) const
     {
-        return m_self_active[e.id()] && !in_paused_scene(e);
+        return m_self_active[e.id()] && !is_paused(e);
     }
 
-    bool entities::in_paused_scene(entity e) const
+    bool entities::is_paused(entity e) const
     {
         if (m_paused_scenes.empty()) return false;
         auto *pool = find_pool<components::scene_tag>();

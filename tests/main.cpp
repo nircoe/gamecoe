@@ -44,6 +44,7 @@ int print_help()
     std::cout << "  SchedulerTests           - System scheduler ordering tests" << std::endl;
     std::cout << "  TransformSystemTests     - Transform hierarchy system tests" << std::endl;
     std::cout << "  CameraSystemTests        - Camera matrices system tests" << std::endl;
+    std::cout << "  CollisionSystemTests     - Collision pairs, layers and callbacks tests" << std::endl;
     std::cout << std::endl;
     std::cout << "Example usage:" << std::endl;
     std::cout << "  ./gamecoe_tests --suite=EntityTests" << std::endl;
@@ -67,7 +68,7 @@ int main(int argc, char **argv)
                  "shape_collider, camera, camera_matrices"
               << std::endl;
     std::cout << "Testing System Module: systems::entry, systems::create, systems::scheduler, "
-                 "systems::camera_system"
+                 "systems::camera_system, systems::collision_system"
               << std::endl;
     std::cout << std::endl;
 

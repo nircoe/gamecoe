@@ -164,6 +164,13 @@ namespace gamecoe
         return !glfwWindowShouldClose(m_window);
     }
 
+    void window::close()
+    {
+        GAMECOE_ASSERT_GUARD(m_window, "window::close(): window is null");
+
+        glfwSetWindowShouldClose(m_window, GLFW_TRUE);
+    }
+
     float window::aspect_ratio() const noexcept
     {
         return static_cast<float>(m_width) / static_cast<float>(m_height);

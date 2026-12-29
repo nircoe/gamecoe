@@ -1,5 +1,6 @@
 #pragma once
 
+#include <gamecoe/component/collision_layer.hpp>
 #include <gamecoe/component/scene_tag.hpp>
 #include <gamecoe/component/transform.hpp>
 #include <gamecoe/component/world_transform.hpp>
@@ -8,12 +9,14 @@
 #include <gamecoe/entity/command_buffer.hpp>
 #include <gamecoe/entity/entities.hpp>
 #include <gamecoe/entity/entity.hpp>
+#include <gamecoe/system/collision_system.hpp>
 #include <gamecoe/system/scheduler.hpp>
 #include <gamecoe/system/system.hpp>
 #include <gamecoe/utils/colors.hpp>
 #include <gamecoe/utils/error.hpp>
 #include <gamecoe/utils/error_handler.hpp>
 #include <gamecoe_config.hpp>
+#include <array>
 #include <cstdint>
 #include <expected>
 #include <flat_map>
@@ -82,8 +85,12 @@ namespace gamecoe
         std::vector<pending_scene_op> m_pending_scene_ops;
         std::vector<systems::entry> m_systems;
         std::vector<systems::scheduler::hint> m_system_hints;
+        std::vector<entity> m_destroy_queue;
+        std::vector<internal::contact_pair> m_contact_pairs; // sorted by sides
         entity m_default_camera = entity::invalid();
         entity m_active_camera = entity::invalid();
+        // Bit b of entry a is set when layers a and b don't collide.
+        std::array<std::uint32_t, components::collision_layer::COUNT> m_separated_layers{};
         color m_background_color;
         bool m_playing = false;
 
@@ -94,6 +101,8 @@ namespace gamecoe
         void prepare_to_play();
         void run_systems();
         void add_system(systems::entry &&entry_);
+
+        friend void systems::collision_system(game &);
 
 #if GAMECOE_BUILD_TESTS
         friend void test_prepare_to_play(game &);
@@ -166,8 +175,22 @@ namespace gamecoe
         [[nodiscard]] scene_status status(scene_id id) const;
         void set_scene_layer(scene_id id, int layer);
         [[nodiscard]] std::int8_t scene_layer(scene_id id) const;
+
+        // Collision layers, 0 to 31. All of them collide by default, also with themselves. The order of a and b doesn't
+        // matter. A change made in a collision callback counts from the next frame.
+        void set_layers_collide(int a, int b, bool collide);
+        [[nodiscard]] bool layers_collide(int a, int b) const;
+
         // Returns a snapshot of the scene's entities (active + inactive)
         [[nodiscard]] std::vector<entity> scene_entities(scene_id id) const;
+
+        // Destroys e and its children after the last system of the frame. Use it inside an extract() loop, or when
+        // others still need e this frame, and entities().destroy() elsewhere.
+        // e keeps colliding until then. In a collision callback, also call deactivate(e) to stop that. Its components
+        // stay readable, but it isn't drawn that frame and its children are deactivated too.
+        // Don't call deactivate() inside an extract() loop, the loop skips one entity and visits e twice.
+        // In a callback, other can already be dead. Check valid(other) before deactivate(other).
+        void queue_destroy(entity e);
 
         template <typename... Comps>
         entity create_entity(scene_id id,
@@ -176,8 +199,8 @@ namespace gamecoe
 
         // Systems run once per frame, ordered by what they read and write (writers before readers).
         // Two writers of the same component keep registration order. Unrelated systems have no promised order.
-        // Must be registered before play() starts. Names must be unique. "transform_system" and "camera_system" are
-        // reserved, the engine adds its own when play() starts.
+        // Must be registered before play() starts. Names must be unique. "transform_system", "collision_system"
+        // and "camera_system" are reserved, the engine adds its own when play() starts.
         template <typename... Components, typename Func>
         void register_system(std::string name, Func &&func);
 
@@ -186,6 +209,9 @@ namespace gamecoe
         void run_before(std::string first, std::string second);
 
         void play();
+
+        // play() returns after the current frame, every system still runs in it. Called before play(), no frame runs.
+        void quit();
     };
 
     template <typename... Components, typename Func>

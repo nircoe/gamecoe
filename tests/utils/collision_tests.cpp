@@ -397,6 +397,49 @@ TEST_F(CollisionTests, FlippedAndRotatedCircle)
     }
 }
 
+TEST_F(CollisionTests, Tilted)
+{
+    // Test 1: tilted around x
+    {
+        for (float degrees : { 30.0f, 45.0f })
+        {
+            components::transform tilted = rotated_at(glm::vec3(0.0f), degrees, { 1.0f, 0.0f, 0.0f });
+            tilted.scale = glm::vec3(2.0f, 2.0f, 1.0f);
+            const float edge = std::cos(glm::radians(degrees)) + 0.5f;
+
+            for (shape type : { shape::triangle, shape::rectangle, shape::circle })
+            {
+                const components::transform inside = placed_at({ 0.0f, edge - 0.05f });
+                const components::transform outside = placed_at({ 0.0f, edge + 0.05f });
+
+                expect_near(contact_of(type, tilted, shape::rectangle, inside), { 0.0f, -1.0f }, 0.05f);
+                EXPECT_FALSE(contact_of(type, tilted, shape::rectangle, outside).has_value());
+            }
+        }
+    }
+
+    // Test 2: tilted around y
+    {
+        for (float degrees : { 30.0f, 45.0f })
+        {
+            components::transform tilted = rotated_at(glm::vec3(0.0f), degrees, { 0.0f, 1.0f, 0.0f });
+            tilted.scale = glm::vec3(2.0f, 2.0f, 1.0f);
+            const float edge = std::cos(glm::radians(degrees)) + 0.5f;
+
+            for (shape type : { shape::triangle, shape::rectangle, shape::circle })
+            {
+                // The triangle is only full width at its base
+                const float y = type == shape::triangle ? -1.0f : 0.0f;
+                const components::transform inside = placed_at({ edge - 0.05f, y });
+                const components::transform outside = placed_at({ edge + 0.05f, y });
+
+                expect_near(contact_of(type, tilted, shape::rectangle, inside), { -1.0f, 0.0f }, 0.05f);
+                EXPECT_FALSE(contact_of(type, tilted, shape::rectangle, outside).has_value());
+            }
+        }
+    }
+}
+
 TEST_F(CollisionTests, StretchedCircle)
 {
     const components::transform wide = placed_at({ 0.0f, 0.0f }, { 4.0f, 2.0f });
@@ -663,15 +706,12 @@ TEST_F(CollisionTests, NoContact)
             expect_none(type, unit.local_matrix());
     }
 
-    // Test 2: turned out of the x-y plane
+    // Test 2: edge-on
     {
         for (glm::vec3 axis : { glm::vec3(1.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f) })
         {
-            for (float degrees : { 30.0f, 90.0f })
-            {
-                for (shape type : { shape::rectangle, shape::circle })
-                    expect_none(type, rotated_at(glm::vec3(0.0f), degrees, axis).local_matrix());
-            }
+            for (shape type : { shape::triangle, shape::rectangle, shape::circle })
+                expect_none(type, rotated_at(glm::vec3(0.0f), 90.0f, axis).local_matrix());
         }
     }
 
