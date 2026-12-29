@@ -449,11 +449,31 @@ TEST_F(GameTests, AdoptedEntityFollowsItsNewScene)
         expect_scene(*g, scene_a, scene_status::active, 4, 4);
         expect_scene(*g, scene_b, scene_status::inactive, 0, 0);
 
+        g->activate_scene(scene_b);
+        expect_scene(*g, scene_b, scene_status::active, 0, 0);
+        expect_in_scene(*g, child, scene_a);
+        EXPECT_TRUE(g->entities().is_active(child));
+
+        g->deactivate_scene(scene_a);
+        EXPECT_FALSE(g->entities().is_active(child));
+        g->activate_scene(scene_a);
+        EXPECT_TRUE(g->entities().is_active(child));
+
+        g->deactivate_scene(scene_b);
         g->unload_scene(scene_b);
         EXPECT_TRUE(g->entities().is_active(child));
         expect_in_scene(*g, child, scene_a);
 
+        g->deactivate_scene(scene_a);
+        EXPECT_FALSE(g->entities().is_active(child));
+        g->activate_scene(scene_a);
+        EXPECT_TRUE(g->entities().is_active(child));
+
         g->load_scene(scene_b);
+        g->activate_scene(scene_b);
+        expect_scene(*g, scene_b, scene_status::active, 1, 1);
+        g->deactivate_scene(scene_b);
+        expect_scene(*g, scene_b, scene_status::inactive, 1, 0);
         g->activate_scene(scene_b);
         expect_scene(*g, scene_b, scene_status::active, 1, 1);
     }
@@ -614,9 +634,12 @@ TEST_F(GameTests, DeactivateAndUnloadEndFreeze)
 
     // Test 2: unload then reload returns an unfrozen scene
     {
+        const std::vector<entity> old_entities = g->scene_entities(scene_a);
         g->freeze_scene(scene_a);
         g->unload_scene(scene_a);
         expect_scene(*g, scene_a, scene_status::unloaded, 0, 0);
+        for (entity e : old_entities)
+            EXPECT_FALSE(g->entities().valid(e));
 
         g->load_scene(scene_a);
         g->activate_scene(scene_a);

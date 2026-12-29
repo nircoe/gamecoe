@@ -927,6 +927,26 @@ TEST_F(CollisionSystemTests, RunsRightAfterTransformSystem)
     EXPECT_EQ(order, (std::vector<std::string>{ "mover", "callback", "callback", "reader" }));
 }
 
+TEST_F(CollisionSystemTests, HintKeepsItAfterTransformSystem)
+{
+    std::vector<std::string> order;
+    const entity a = spawn(5.0f);
+    spawn(0.5f);
+    g_action = [&order](game &, event, const collision::hit &) { order.push_back("callback"); };
+
+    g->register_system<components::transform>("mover", [&order, a](game &game_)
+    {
+        order.push_back("mover");
+        game_.entities().transform(a)->position.x = 0.0f;
+    });
+    g->register_system<components::transform>("push_out", [&order](game &) { order.push_back("push_out"); });
+    g->run_before("collision_system", "push_out");
+
+    // The callbacks only run if this frame's move is already in world_transform
+    frame();
+    EXPECT_EQ(order, (std::vector<std::string>{ "mover", "callback", "callback", "push_out" }));
+}
+
 TEST_F(CollisionSystemTests, ColliderWriterRunsBefore)
 {
     const entity a = spawn(0.0f);

@@ -749,6 +749,10 @@ namespace gamecoe
             systems::create<const components::world_transform, const components::camera, components::camera_matrices>(
                 CAMERA_SYSTEM_NAME, systems::camera_system));
 
+        // Without this, a game's run_before(collision_system, x) can put collision_system in front of transform_system
+        // when x writes transform, and contacts would be found on last frame's positions.
+        hints.push_back({ TRANSFORM_SYSTEM_NAME, COLLISION_SYSTEM_NAME });
+
         std::vector<systems::scheduler::node> nodes;
         nodes.reserve(m_systems.size());
         for (const systems::entry &entry_ : m_systems)
