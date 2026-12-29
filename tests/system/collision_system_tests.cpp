@@ -16,6 +16,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <functional>
 #include <limits>
 #include <optional>
@@ -77,8 +78,15 @@ namespace
     std::string describe(event kind, entity self, entity other)
     {
         constexpr std::array names{ "end", "begin", "continuous" };
-        return std::string(names[static_cast<std::size_t>(kind)]) + " " + std::to_string(self.id()) + " with " +
-               std::to_string(other.id());
+        return std::format("{} {}:{} with {}:{}", names[static_cast<std::size_t>(kind)], self.id(), self.generation(),
+                           other.id(), other.generation());
+    }
+
+    // The calls of a pair in the usual setup when both sides have callbacks, a on the left
+    std::vector<call> both_sides(event kind, entity a, entity b)
+    {
+        if (kind == event::end) return { { kind, a, b }, { kind, b, a } };
+        return { { kind, a, b, LEFT }, { kind, b, a, RIGHT } };
     }
 
     void expect_calls(const std::vector<call> &expected, std::source_location where = std::source_location::current())
@@ -95,8 +103,6 @@ namespace
 
         for (std::size_t i = 0; i < expected.size(); ++i)
         {
-            EXPECT_EQ(g_calls[i].hit.self, expected[i].self);
-            EXPECT_EQ(g_calls[i].hit.other, expected[i].other);
             expect_vec3_near(g_calls[i].hit.normal, { expected[i].normal_x, 0.0f, 0.0f });
             EXPECT_NEAR(g_calls[i].hit.depth, expected[i].kind == event::end ? 0.0f : DEPTH, 1e-5f);
         }
@@ -196,12 +202,12 @@ TEST_F(CollisionSystemTests, ContactLifecycle)
         const entity b = spawn(0.5f);
 
         frame();
-        expect_calls({ { event::begin, a, b, LEFT }, { event::begin, b, a, RIGHT } });
+        expect_calls(both_sides(event::begin, a, b));
         frame();
-        expect_calls({ { event::continuous, a, b, LEFT }, { event::continuous, b, a, RIGHT } });
+        expect_calls(both_sides(event::continuous, a, b));
         move_to(b, 5.0f);
         frame();
-        expect_calls({ { event::end, a, b }, { event::end, b, a } });
+        expect_calls(both_sides(event::end, a, b));
         frame();
         expect_calls({});
     }
@@ -241,7 +247,7 @@ TEST_F(CollisionSystemTests, ContactLifecycle)
 
         ents().add_component<components::collision_callbacks>(b, RECORD);
         frame();
-        expect_calls({ { event::continuous, a, b, LEFT }, { event::continuous, b, a, RIGHT } });
+        expect_calls(both_sides(event::continuous, a, b));
     }
 
     // Test 4: null callbacks are skipped
@@ -295,7 +301,7 @@ TEST_F(CollisionSystemTests, ScenesAndFamilies)
         const entity b = spawn(0.5f, scene_b);
         // The queued scenes start in this frame, before the systems run
         frame();
-        expect_calls({ { event::begin, a, b, LEFT }, { event::begin, b, a, RIGHT } });
+        expect_calls(both_sides(event::begin, a, b));
     }
 
     // Test 2: a parent and its child collide
@@ -305,7 +311,7 @@ TEST_F(CollisionSystemTests, ScenesAndFamilies)
         const entity child = spawn(0.5f);
         ents().set_parent(child, parent);
         frame();
-        expect_calls({ { event::begin, parent, child, LEFT }, { event::begin, child, parent, RIGHT } });
+        expect_calls(both_sides(event::begin, parent, child));
     }
 
     // Test 3: 3D shapes and shapes on another z have no contact
@@ -328,7 +334,7 @@ TEST_F(CollisionSystemTests, Layers)
         enemy = 31
     };
 
-    const auto layer_test = [this](std::optional<std::uint8_t> a_layer, std::uint8_t b_layer, int off_a, int off_b)
+    const auto layer_test = [this](std::optional<std::uint8_t> a_layer, std::uint8_t b_layer)
     {
         reset();
         const entity a = spawn(0.0f);
@@ -337,28 +343,28 @@ TEST_F(CollisionSystemTests, Layers)
         ents().add_component<components::collision_layer>(b, b_layer);
 
         frame();
-        expect_calls({ { event::begin, a, b, LEFT }, { event::begin, b, a, RIGHT } });
+        expect_calls(both_sides(event::begin, a, b));
 
         // A change during play ends the contact and starts it again
-        g->set_layers_collide(off_a, off_b, false);
+        g->set_layers_collide(a_layer.value_or(0), b_layer, false);
         frame();
-        expect_calls({ { event::end, a, b }, { event::end, b, a } });
+        expect_calls(both_sides(event::end, a, b));
         frame();
         expect_calls({});
 
-        g->set_layers_collide(off_b, off_a, true);
+        g->set_layers_collide(b_layer, a_layer.value_or(0), true);
         frame();
-        expect_calls({ { event::begin, a, b, LEFT }, { event::begin, b, a, RIGHT } });
+        expect_calls(both_sides(event::begin, a, b));
     };
 
     // Test 1: two layers from the game's own enum
-    layer_test(player, enemy, enemy, player);
+    layer_test(player, enemy);
 
     // Test 2: a layer that doesn't collide with itself
-    layer_test(enemy, enemy, enemy, enemy);
+    layer_test(enemy, enemy);
 
     // Test 3: no component means layer 0
-    layer_test(std::nullopt, player, 0, player);
+    layer_test(std::nullopt, player);
 }
 
 //==============================================================================
@@ -385,7 +391,7 @@ TEST_F(CollisionSystemTests, Freeze)
         start_frozen();
         g->unfreeze_scene(scene_a);
         frame();
-        expect_calls({ { event::continuous, a, b, LEFT }, { event::continuous, b, a, RIGHT } });
+        expect_calls(both_sides(event::continuous, a, b));
     }
 
     // Test 2: the other side moves away
@@ -396,7 +402,7 @@ TEST_F(CollisionSystemTests, Freeze)
         expect_calls({});
         g->unfreeze_scene(scene_a);
         frame();
-        expect_calls({ { event::end, a, b }, { event::end, b, a } });
+        expect_calls(both_sides(event::end, a, b));
     }
 
     // Test 3: the other side dies
@@ -419,10 +425,10 @@ TEST_F(CollisionSystemTests, Freeze)
         move_to(d, 30.0f);
         g_action = [](game &game_, event, const collision::hit &) { game_.unfreeze_all(); };
         frame();
-        expect_calls({ { event::end, c, d }, { event::end, d, c } });
+        expect_calls(both_sides(event::end, c, d));
         g_action = nullptr;
         frame();
-        expect_calls({ { event::continuous, a, b, LEFT }, { event::continuous, b, a, RIGHT } });
+        expect_calls(both_sides(event::continuous, a, b));
     }
 }
 
@@ -442,7 +448,7 @@ TEST_F(CollisionSystemTests, DeactivateAndUnload)
         expect_calls({});
         ents().activate(b);
         frame();
-        expect_calls({ { event::begin, a, b, LEFT }, { event::begin, b, a, RIGHT } });
+        expect_calls(both_sides(event::begin, a, b));
     }
 
     // Test 2: a destroyed one, and an unloaded scene
@@ -471,7 +477,7 @@ TEST_F(CollisionSystemTests, DeactivateAndUnload)
         frame();
         ents().remove_component<components::shape_collider>(a);
         frame();
-        expect_calls({ { event::end, a, b }, { event::end, b, a } });
+        expect_calls(both_sides(event::end, a, b));
     }
 }
 
@@ -503,7 +509,7 @@ TEST_F(CollisionSystemTests, PauseBothSides)
         {
             start_paused(b_scene);
             resume();
-            expect_calls({ { event::continuous, a, b, LEFT }, { event::continuous, b, a, RIGHT } });
+            expect_calls(both_sides(event::continuous, a, b));
         }
     }
 
@@ -512,7 +518,7 @@ TEST_F(CollisionSystemTests, PauseBothSides)
         start_paused(scene_a);
         move_to(b, 5.0f);
         resume();
-        expect_calls({ { event::end, a, b }, { event::end, b, a } });
+        expect_calls(both_sides(event::end, a, b));
     }
 
     // Test 3: one destroyed while paused
@@ -550,7 +556,7 @@ TEST_F(CollisionSystemTests, PauseOneSide)
         frame();
         expect_calls({ { event::begin, active, paused, LEFT }, { event::continuous, paused, active, RIGHT } });
         frame();
-        expect_calls({ { event::continuous, active, paused, LEFT }, { event::continuous, paused, active, RIGHT } });
+        expect_calls(both_sides(event::continuous, active, paused));
     }
 
     // Test 2: apart after the resume
@@ -584,7 +590,7 @@ TEST_F(CollisionSystemTests, PauseOneSide)
         expect_calls({ { event::end, paused, active } });
         g->activate_scene(scene_a);
         frame();
-        expect_calls({ { event::begin, active, paused, LEFT }, { event::begin, paused, active, RIGHT } });
+        expect_calls(both_sides(event::begin, active, paused));
     }
 }
 
@@ -609,9 +615,6 @@ TEST_F(CollisionSystemTests, ChangesInCallbacks)
         };
         frame();
     };
-    const auto expect_both_begin = [&](std::source_location where = std::source_location::current())
-    { expect_calls({ { event::begin, a, b, LEFT }, { event::begin, b, a, RIGHT } }, where); };
-
     // Test 1: many new colliders, they count from the next frame
     {
         start([this](game &, const collision::hit &)
@@ -620,7 +623,7 @@ TEST_F(CollisionSystemTests, ChangesInCallbacks)
                 spawn(100.0f + 2.0f * static_cast<float>(i));
             spawn(-0.6f);
         });
-        expect_both_begin();
+        expect_calls(both_sides(event::begin, a, b));
         frame();
         EXPECT_EQ(std::ranges::count(g_calls, event::begin, &recorded::kind), 2);
         EXPECT_EQ(std::ranges::count(g_calls, event::continuous, &recorded::kind), 2);
@@ -629,7 +632,7 @@ TEST_F(CollisionSystemTests, ChangesInCallbacks)
     // Test 2: destroying itself, the other side still gets its call
     {
         start([](game &game_, const collision::hit &hit) { game_.entities().destroy(hit.self); });
-        expect_both_begin();
+        expect_calls(both_sides(event::begin, a, b));
         frame();
         expect_calls({ { event::end, b, a } });
     }
@@ -652,7 +655,7 @@ TEST_F(CollisionSystemTests, ChangesInCallbacks)
                 game_.entities().remove_component<components::shape_collider>(e);
             }
         });
-        expect_both_begin();
+        expect_calls(both_sides(event::begin, a, b));
         frame();
         expect_calls({});
     }
@@ -660,7 +663,7 @@ TEST_F(CollisionSystemTests, ChangesInCallbacks)
     // Test 5: deactivating the other one
     {
         start([](game &game_, const collision::hit &hit) { game_.entities().deactivate(hit.other); });
-        expect_both_begin();
+        expect_calls(both_sides(event::begin, a, b));
         frame();
         expect_calls({ { event::end, a, b } });
     }
@@ -668,12 +671,12 @@ TEST_F(CollisionSystemTests, ChangesInCallbacks)
     // Test 6: freezing a scene
     {
         start([](game &game_, const collision::hit &) { game_.freeze_scene(scene_b); });
-        expect_both_begin();
+        expect_calls(both_sides(event::begin, a, b));
         frame();
         expect_calls({});
         g->unfreeze_scene(scene_b);
         frame();
-        expect_calls({ { event::continuous, a, b, LEFT }, { event::continuous, b, a, RIGHT } });
+        expect_calls(both_sides(event::continuous, a, b));
     }
 
     // Test 7: unloading the other scene
@@ -687,7 +690,7 @@ TEST_F(CollisionSystemTests, ChangesInCallbacks)
     // Test 8: queue_destroy() alone keeps the other calls of the frame
     {
         start([](game &game_, const collision::hit &hit) { game_.queue_destroy(hit.self); });
-        expect_both_begin();
+        expect_calls(both_sides(event::begin, a, b));
         EXPECT_FALSE(ents().valid(a));
         frame();
         expect_calls({ { event::end, b, a } });
@@ -714,7 +717,7 @@ TEST_F(CollisionSystemTests, FrozenBeforeItsTurn)
         const entity d = spawn(10.5f, scene_b);
         freeze_from(event::begin);
         frame();
-        expect_calls({ { event::begin, a, b, LEFT }, { event::begin, b, a, RIGHT } });
+        expect_calls(both_sides(event::begin, a, b));
 
         g_action = nullptr;
         g->unfreeze_scene(scene_b);
@@ -737,12 +740,12 @@ TEST_F(CollisionSystemTests, FrozenBeforeItsTurn)
         move_to(d, 15.0f);
         freeze_from(event::end);
         frame();
-        expect_calls({ { event::end, a, b }, { event::end, b, a } });
+        expect_calls(both_sides(event::end, a, b));
 
         g_action = nullptr;
         g->unfreeze_scene(scene_b);
         frame();
-        expect_calls({ { event::end, c, d }, { event::end, d, c } });
+        expect_calls(both_sides(event::end, c, d));
     }
 }
 
@@ -776,7 +779,7 @@ TEST_F(CollisionSystemTests, ShotHitsOneEnemy)
         frame();
 
         if (shot_first)
-            expect_calls({ { event::begin, shot, enemy1, LEFT }, { event::begin, enemy1, shot, RIGHT } });
+            expect_calls(both_sides(event::begin, shot, enemy1));
         else
             expect_calls({ { event::begin, enemy1, shot, RIGHT }, { event::begin, shot, enemy1, LEFT } });
         EXPECT_EQ(ents().get_component<health>(enemy1)->value, 2);
@@ -852,10 +855,10 @@ TEST_F(CollisionSystemTests, LaterTurnsSeeChanges)
             if (hit.self == a) game_.entities().remove_component<components::shape_collider>(a);
         };
         frame();
-        expect_calls({ { event::begin, a, b, LEFT }, { event::begin, b, a, RIGHT } });
+        expect_calls(both_sides(event::begin, a, b));
         g_action = nullptr;
         frame();
-        expect_calls({ { event::end, a, b }, { event::end, b, a } });
+        expect_calls(both_sides(event::end, a, b));
     }
 
     // Test 2: a side deactivated before its on_continuous, the survivor gets on_end in the next frame
@@ -871,7 +874,7 @@ TEST_F(CollisionSystemTests, LaterTurnsSeeChanges)
             if (kind == event::begin) game_.entities().deactivate(b);
         };
         frame();
-        expect_calls({ { event::begin, c, d, LEFT }, { event::begin, d, c, RIGHT } });
+        expect_calls(both_sides(event::begin, c, d));
         g_action = nullptr;
         frame();
         expect_calls({ { event::end, a, b }, { event::continuous, c, d, LEFT }, { event::continuous, d, c, RIGHT } });
@@ -953,13 +956,13 @@ TEST_F(CollisionSystemTests, MoveKeepsContactsAndLayers)
     game moved(std::move(*g));
     g_calls.clear();
     test_run_systems(moved);
-    expect_calls({ { event::continuous, a, b, LEFT }, { event::continuous, b, a, RIGHT } });
+    expect_calls(both_sides(event::continuous, a, b));
 
     moved.set_layers_collide(0, 0, false);
     game again(std::move(moved));
     g_calls.clear();
     test_run_systems(again);
-    expect_calls({ { event::end, a, b }, { event::end, b, a } });
+    expect_calls(both_sides(event::end, a, b));
 }
 
 //==============================================================================
@@ -997,7 +1000,7 @@ TEST_F(CollisionSystemTests, BadCollidersGuarded)
         EXPECT_DEATH(test_run_systems(*g), message);
 #else
         frame();
-        expect_calls({ { event::begin, a, b, LEFT }, { event::begin, b, a, RIGHT } });
+        expect_calls(both_sides(event::begin, a, b));
 #endif
     };
 

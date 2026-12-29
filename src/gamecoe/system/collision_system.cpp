@@ -48,8 +48,7 @@ namespace gamecoe
         struct tracked_pair
         {
             internal::contact_pair pair;
-            glm::vec3 normal{};
-            float depth = 0.0f;
+            collision::contact contact{};
             std::array<event, 2> next{};
         };
 
@@ -97,9 +96,6 @@ namespace gamecoe
                 assert(has_layer && "systems::collision_system(): collision_layer is above 31");
                 if (!has_shape || !has_layer) continue;
 
-                const components::collision_callbacks *callbacks =
-                    ents.get_component<components::collision_callbacks>(e);
-
                 collider c{ .model = &world.model_matrix,
                             .min{},
                             .max{},
@@ -107,7 +103,7 @@ namespace gamecoe
                             .separated_layers = separated_layers[layer],
                             .self = e,
                             .kind = shape_.kind,
-                            .has_callbacks = callbacks != nullptr };
+                            .has_callbacks = ents.has_component<components::collision_callbacks>(e) };
                 set_bounds(c);
 
                 // A NaN would break the sort
@@ -156,10 +152,8 @@ namespace gamecoe
                         collision::find_contact(a.kind, *a.model, b.kind, *b.model);
                     if (!found) continue;
 
-                    touching.push_back({ .pair{ .sides{ a.self, b.self } },
-                                         .normal = found->normal,
-                                         .depth = found->depth,
-                                         .next{ event::begin, event::begin } });
+                    touching.push_back(
+                        { .pair{ .sides{ a.self, b.self } }, .contact = *found, .next{ event::begin, event::begin } });
                 }
             }
 
@@ -178,9 +172,11 @@ namespace gamecoe
                           const std::vector<internal::contact_pair> &previous)
         {
             std::vector<tracked_pair> apart;
+            auto it = pairs.begin(); // both lists are sorted by sides
             for (const internal::contact_pair &old : previous)
             {
-                const auto it = std::ranges::lower_bound(pairs, old.sides, {}, sides_of);
+                while (it != pairs.end() && it->pair.sides < old.sides)
+                    ++it;
                 if (it != pairs.end() && it->pair.sides == old.sides)
                 {
                     it->pair.open = old.open;
@@ -193,12 +189,7 @@ namespace gamecoe
                 tracked_pair tracked{ .pair = old };
                 const bool frozen = is_any_frozen(ents, old.sides);
                 for (std::size_t i = 0; i < old.sides.size(); ++i)
-                {
-                    if (!ents.valid(old.sides[i]))
-                        tracked.pair.open[i] = false;
-                    else if (old.open[i] && !frozen && !ents.is_paused(old.sides[i]))
-                        tracked.next[i] = event::end;
-                }
+                    if (old.open[i] && !frozen && !ents.is_paused(old.sides[i])) tracked.next[i] = event::end;
                 apart.push_back(tracked);
             }
 
@@ -229,10 +220,10 @@ namespace gamecoe
                 if (ents.is_paused(sides[i])) continue; // stays open, on_end waits for the resume
 
                 tracked.pair.open[i] = kind != event::end;
-                if (!ents.valid(sides[i]) || !ents.is_active(sides[i])) continue;
 
+                // null for a destroyed entity too, and is_active() needs a valid one
                 const auto *callbacks = ents.get_component<components::collision_callbacks>(sides[i]);
-                if (callbacks) calls[i] = callbacks->*member;
+                if (callbacks && ents.is_active(sides[i])) calls[i] = callbacks->*member;
             }
 
             for (std::size_t i = 0; i < sides.size(); ++i)
@@ -241,8 +232,8 @@ namespace gamecoe
 
                 calls[i](g, collision::hit{ .self = sides[i],
                                             .other = sides[1 - i],
-                                            .normal = i == 0 ? tracked.normal : -tracked.normal,
-                                            .depth = tracked.depth });
+                                            .normal = i == 0 ? tracked.contact.normal : -tracked.contact.normal,
+                                            .depth = tracked.contact.depth });
             }
         }
     } // namespace
