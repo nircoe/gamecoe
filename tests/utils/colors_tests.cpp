@@ -1,6 +1,7 @@
 #include <gamecoe/utils/colors.hpp>
 #include <gamecoe/utils/error.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 
 using namespace gamecoe;
 
@@ -8,6 +9,7 @@ using namespace gamecoe;
 //                 ColorsTests - color::from_hex() tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(ColorsTests, "Color hex decoding tests");
 class ColorsTests : public ::testing::Test
 {
 };

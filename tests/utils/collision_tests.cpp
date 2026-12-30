@@ -5,6 +5,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 #include <cmath>
 #include <limits>
 #include <optional>
@@ -65,6 +66,7 @@ namespace
 //                  CollisionTests - 2D shape contact tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(CollisionTests, "2D shape contact tests");
 class CollisionTests : public ::testing::Test
 {
 protected:

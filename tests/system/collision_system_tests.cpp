@@ -12,6 +12,7 @@
 #include <support/test_utils.hpp>
 #include <glm/glm.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -113,6 +114,7 @@ namespace
 //              CollisionSystemTests - collision system tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(CollisionSystemTests, "Collision pairs, layers and callbacks tests");
 class CollisionSystemTests : public ::testing::Test
 {
 protected:

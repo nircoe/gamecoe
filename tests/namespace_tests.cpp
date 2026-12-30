@@ -1,5 +1,6 @@
 #include <gamecoe.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 #include <cstdlib>
 #include <ctime>
 
@@ -9,6 +10,7 @@ using namespace gamecoe;
 //                 NamespaceTests - using namespace gamecoe
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(NamespaceTests, "Namespace name clash tests");
 class NamespaceTests : public ::testing::Test
 {
 };

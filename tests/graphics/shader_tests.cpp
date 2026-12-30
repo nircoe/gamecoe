@@ -3,6 +3,7 @@
 #include <support/gl_context.hpp>
 #include <glad/gl.h>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -53,6 +54,7 @@ namespace
 //              ShaderTests - graphics::shader class tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(ShaderTests, "Shader class tests");
 class ShaderTests : public GLContextTest
 {
 };

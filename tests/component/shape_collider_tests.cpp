@@ -1,5 +1,6 @@
 #include <gamecoe/component/shape_collider.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 
 using namespace gamecoe;
 
@@ -7,6 +8,7 @@ using namespace gamecoe;
 //              ShapeColliderTests - shape_collider component tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(ShapeColliderTests, "Shape collider component tests");
 class ShapeColliderTests : public ::testing::Test
 {
 };

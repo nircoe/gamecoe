@@ -1,5 +1,6 @@
 #include <gamecoe/entity/entity.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -13,6 +14,7 @@ using namespace gamecoe;
 //                    EntityTests - Entity handle tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(EntityTests, "Entity handle tests");
 class EntityTests : public ::testing::Test
 {
 protected:

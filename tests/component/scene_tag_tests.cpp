@@ -1,6 +1,7 @@
 #include <gamecoe/component/scene_tag.hpp>
 #include <support/scene_id.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 #include <cstdint>
 
 using namespace gamecoe;
@@ -9,6 +10,7 @@ using namespace gamecoe;
 //                   SceneTagTests - scene_tag component tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(SceneTagTests, "Scene tag component tests");
 class SceneTagTests : public ::testing::Test
 {
 protected:

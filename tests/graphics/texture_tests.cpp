@@ -2,6 +2,7 @@
 #include <support/gl_context.hpp>
 #include <glad/gl.h>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -31,6 +32,7 @@ namespace
 //              TextureTests - graphics::texture class tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(TextureTests, "Texture class tests");
 class TextureTests : public GLContextTest
 {
 };

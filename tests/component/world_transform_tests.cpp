@@ -4,6 +4,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 
 using namespace gamecoe;
 using namespace test_utils;
@@ -20,6 +21,7 @@ namespace
 //             WorldTransformTests - world transform component tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(WorldTransformTests, "World transform component tests");
 class WorldTransformTests : public ::testing::Test
 {
 protected:

@@ -10,6 +10,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -83,6 +84,7 @@ namespace
 //                    EntitiesTests - Entities manager tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(EntitiesTests, "Entities manager tests");
 class EntitiesTests : public ::testing::Test
 {
 protected:

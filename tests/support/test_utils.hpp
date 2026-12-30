@@ -9,19 +9,36 @@
 #include <glm/gtc/quaternion.hpp>
 #include <gtest/gtest.h>
 #include <algorithm>
+#include <cstdlib>
+#include <string_view>
 #include <tuple>
 #include <vector>
+// GAMECOE_REQUIRE_GL=1 turns a skip into a failure, for machines that must have a GL context
 #define SKIP_IF_NOT(condition, message)                                                                                \
     do                                                                                                                 \
     {                                                                                                                  \
         if (!(condition))                                                                                              \
         {                                                                                                              \
+            if (test_utils::gl_required())                                                                             \
+            {                                                                                                          \
+                GTEST_FAIL() << message;                                                                               \
+            }                                                                                                          \
             GTEST_SKIP() << message;                                                                                   \
         }                                                                                                              \
     } while (0)
 
 namespace test_utils
 {
+    inline bool gl_required()
+    {
+// MSVC rejects std::getenv under /WX
+#ifdef _MSC_VER
+    #pragma warning(suppress : 4996)
+#endif
+        const char *value = std::getenv("GAMECOE_REQUIRE_GL");
+        return value && std::string_view(value) == "1";
+    }
+
     // A visible window can fail to create on headless CI (e.g. macOS runners); an invisible
     // GL context still works fine there.
     inline void init_headless_gl()

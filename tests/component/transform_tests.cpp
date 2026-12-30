@@ -4,6 +4,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 
 using namespace gamecoe;
 using namespace test_utils;
@@ -28,6 +29,7 @@ namespace
 //                 TransformTests - transform component tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(TransformTests, "Transform component tests");
 class TransformTests : public ::testing::Test
 {
 protected:

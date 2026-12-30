@@ -1,6 +1,7 @@
 #include <gamecoe/component/camera.hpp>
 #include <glm/glm.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 
 using namespace gamecoe;
 
@@ -8,6 +9,7 @@ using namespace gamecoe;
 //                  CameraTests - camera component tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(CameraTests, "Camera component tests");
 class CameraTests : public ::testing::Test
 {
 protected:

@@ -2,6 +2,7 @@
 #include <gamecoe/entity/entities.hpp>
 #include <gamecoe/system/system.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 #include <cstdint>
 #include <vector>
 
@@ -21,6 +22,7 @@ namespace
 //                SystemTests - systems::entry and systems::create tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(SystemTests, "System entry and access set tests");
 class SystemTests : public ::testing::Test
 {
 };
