@@ -35,5 +35,7 @@ namespace gamecoe
         };
 
         static_assert(std::is_standard_layout_v<collision_callbacks>);
+        static_assert(std::is_trivially_copyable_v<collision_callbacks>);
+        static_assert(sizeof(collision_callbacks) == 3 * sizeof(collision_callback));
     } // namespace components
 } // namespace gamecoe

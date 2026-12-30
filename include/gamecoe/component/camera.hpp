@@ -26,5 +26,7 @@ namespace gamecoe
         };
 
         static_assert(std::is_standard_layout_v<camera>);
+        static_assert(std::is_trivially_copyable_v<camera>);
+        static_assert(sizeof(camera) == 36);
     } // namespace components
 } // namespace gamecoe

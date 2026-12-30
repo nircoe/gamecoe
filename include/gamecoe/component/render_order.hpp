@@ -13,5 +13,7 @@ namespace gamecoe
         };
 
         static_assert(std::is_standard_layout_v<render_order>);
+        static_assert(std::is_trivially_copyable_v<render_order>);
+        static_assert(sizeof(render_order) == 1);
     } // namespace components
 } // namespace gamecoe

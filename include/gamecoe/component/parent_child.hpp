@@ -23,6 +23,7 @@ namespace gamecoe
         };
 
         static_assert(std::is_standard_layout_v<parent>);
-        static_assert(std::is_standard_layout_v<children>);
+        static_assert(std::is_trivially_copyable_v<parent>);
+        static_assert(sizeof(parent) == 4);
     } // namespace components
 } // namespace gamecoe

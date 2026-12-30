@@ -1,8 +1,10 @@
 #pragma once
 
+#include <cstdint>
+
 namespace gamecoe
 {
-    enum class shape
+    enum class shape : std::uint8_t
     {
         invalid,
         triangle,

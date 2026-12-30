@@ -43,5 +43,7 @@ namespace gamecoe
         };
 
         static_assert(std::is_standard_layout_v<camera_matrices>);
+        static_assert(std::is_trivially_copyable_v<camera_matrices>);
+        static_assert(sizeof(camera_matrices) == 144);
     } // namespace components
 } // namespace gamecoe
