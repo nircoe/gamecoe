@@ -3,7 +3,7 @@
 
 namespace
 {
-    float g_last_frame_time = -1.0f;
+    double g_last_frame_time = -1.0;
     float g_delta_time = 0.0f;
 } // namespace
 
@@ -13,12 +13,18 @@ namespace gamecoe
     {
         void update_delta_time()
         {
-            float time = static_cast<float>(glfwGetTime());
+            double time = glfwGetTime();
 
-            if (g_last_frame_time < 0.0f) g_last_frame_time = time;
+            if (g_last_frame_time < 0.0) g_last_frame_time = time;
 
-            g_delta_time = time - g_last_frame_time;
+            g_delta_time = static_cast<float>(time - g_last_frame_time);
             g_last_frame_time = time;
+        }
+
+        void reset_delta_time()
+        {
+            g_last_frame_time = -1.0;
+            g_delta_time = 0.0f;
         }
     } // namespace internal
 

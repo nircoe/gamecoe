@@ -231,6 +231,7 @@ namespace gamecoe
             return std::unexpected(internal::make_error(error_code::glfw_init_failure, message));
         }
         gc.glfw_up = true;
+        internal::reset_delta_time();
 
         auto main_window = gamecoe::window::create(title, width, height);
         if (!main_window) return std::unexpected(main_window.error());

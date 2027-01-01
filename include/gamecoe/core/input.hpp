@@ -138,7 +138,7 @@ namespace gamecoe
         };
 
         /// @brief Returns the mouse position
-        /// @return glm::vec2 (x,y) in pixels
+        /// @return glm::vec2 (x,y) in screen coordinates
         [[nodiscard]] glm::vec2 mouse_position();
         /// @brief Returns the mouse position normalized
         /// @return glm::vec2 (x,y) normalized [0.0f, 1.0f]
@@ -146,7 +146,7 @@ namespace gamecoe
 
         /// @brief Returns the mouse delta,
         ///        the difference between previous and current mouse position
-        /// @return glm::vec2 (x,y) in pixels
+        /// @return glm::vec2 (x,y) in screen coordinates
         [[nodiscard]] glm::vec2 mouse_delta();
         /// @brief Returns the mouse delta normalized,
         ///        the difference between previous and current mouse position

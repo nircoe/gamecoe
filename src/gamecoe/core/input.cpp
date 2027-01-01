@@ -155,7 +155,7 @@ namespace gamecoe
                 g_current_mouse_position[1] = static_cast<float>(ypos);
 
                 int width, height;
-                glfwGetFramebufferSize(window, &width, &height);
+                glfwGetWindowSize(window, &width, &height);
 
                 g_current_mouse_position_normalized[0] = static_cast<float>(xpos) / width;
                 g_current_mouse_position_normalized[1] = static_cast<float>(ypos) / height;

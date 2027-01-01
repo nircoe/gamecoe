@@ -5,6 +5,7 @@
 #include <gamecoe/component/transform.hpp>
 #include <gamecoe/component/world_transform.hpp>
 #include <gamecoe/core/game.hpp>
+#include <gamecoe/core/time.hpp>
 #include <gamecoe/entity/command_buffer.hpp>
 #include <gamecoe/entity/entities.hpp>
 #include <gamecoe/utils/colors.hpp>
@@ -829,6 +830,28 @@ TEST_F(GameTests, QuitEndsPlayAfterTheFrame)
 
     EXPECT_EQ(frames, 3);
     EXPECT_EQ(later_frames, 3);
+}
+
+TEST_F(GameTests, SecondGameStartsWithZeroDeltaTime)
+{
+    add_watchdog(*g);
+    g->register_system("quitter", [](game &game_) { game_.quit(); });
+    glfwSetTime(100.0);
+    g->play();
+
+    ASSERT_NO_FATAL_FAILURE(restart_game());
+    EXPECT_EQ(delta_time(), 0.0f);
+
+    float first_delta = -1.0f;
+    add_watchdog(*g);
+    g->register_system("recorder", [&first_delta](game &game_)
+    {
+        first_delta = delta_time();
+        game_.quit();
+    });
+    g->play();
+
+    EXPECT_EQ(first_delta, 0.0f);
 }
 
 TEST_F(GameTests, QuitBeforePlayRunsNoFrame)
