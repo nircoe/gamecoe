@@ -3,6 +3,7 @@
 #include <GLFW/glfw3.h>
 #include <gtest/gtest.h>
 #include <testcoe.hpp>
+#include <cstdint>
 #include <utility>
 
 using namespace gamecoe;
@@ -43,6 +44,22 @@ TEST_F(WindowTests, AspectRatio)
 
         EXPECT_FLOAT_EQ(result->aspect_ratio(), 640.0f / 360.0f);
     }
+}
+
+//==============================================================================
+//                        Framebuffer Size
+//==============================================================================
+
+TEST_F(WindowTests, FramebufferSize)
+{
+    auto result = window::create("WindowTests.FramebufferSize", 640, 360);
+    SKIP_IF_NO_WINDOW(result);
+
+    int width = 0, height = 0;
+    glfwGetFramebufferSize(glfwGetCurrentContext(), &width, &height);
+
+    EXPECT_EQ(result->width(), static_cast<std::uint32_t>(width));
+    EXPECT_EQ(result->height(), static_cast<std::uint32_t>(height));
 }
 
 //==============================================================================

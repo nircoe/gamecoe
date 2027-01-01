@@ -56,12 +56,6 @@ namespace gamecoe
                                                     [[maybe_unused]] std::uint32_t binding_point)
         {
 #if GAMECOE_USE_OPENGL
-    #if !GAMECOE_HAS_UBO
-            if (target == GL_UNIFORM_BUFFER)
-                return std::unexpected(
-                    internal::make_error(error_code::unsupported_feature,
-                                         "buffer::create(): OpenGL version doesn't support Uniform Buffer"));
-    #endif
             std::uint32_t id = 0;
     #if GAMECOE_HAS_DSA
             glCreateBuffers(1, &id);

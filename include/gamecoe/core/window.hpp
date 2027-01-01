@@ -36,6 +36,9 @@ namespace gamecoe
         bool active();
         void close();
 
+        // In framebuffer pixels, which can differ from the size passed to create().
+        [[nodiscard]] std::uint32_t width() const noexcept;
+        [[nodiscard]] std::uint32_t height() const noexcept;
         [[nodiscard]] float aspect_ratio() const noexcept;
     };
 } // namespace gamecoe

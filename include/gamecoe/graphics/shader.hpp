@@ -34,6 +34,12 @@ namespace gamecoe
                                                                      const std::string &fragment_path,
                                                                      const std::vector<std::string> &macros = {});
 
+            // Takes the GLSL code itself, not file paths. Leave out the #version line, it's added for you.
+            [[nodiscard]] static std::expected<shader, error> create_from_source(
+                const std::string &vertex_source,
+                const std::string &fragment_source,
+                const std::vector<std::string> &macros = {});
+
             [[nodiscard]] std::uint32_t id() const noexcept;
             void use() const;
 

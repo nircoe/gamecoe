@@ -1,5 +1,4 @@
 #include <gamecoe/graphics/buffer.hpp>
-#include <gamecoe_config.hpp>
 #include <support/gl_context.hpp>
 #include <glad/gl.h>
 #include <gtest/gtest.h>
@@ -45,7 +44,6 @@ TEST_F(GraphicsBufferTests, Creation)
         EXPECT_EQ(result->target(), static_cast<std::uint32_t>(GL_ELEMENT_ARRAY_BUFFER));
     }
 
-#if GAMECOE_HAS_UBO
     // Test 3: create uniform buffer
     {
         auto result = buffer::create_uniform_buffer(0);
@@ -54,7 +52,6 @@ TEST_F(GraphicsBufferTests, Creation)
         EXPECT_NE(result->id(), 0u);
         EXPECT_EQ(result->target(), static_cast<std::uint32_t>(GL_UNIFORM_BUFFER));
     }
-#endif
 }
 
 //==============================================================================

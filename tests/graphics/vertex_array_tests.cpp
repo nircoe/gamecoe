@@ -1,4 +1,5 @@
 #include <gamecoe/graphics/vertex_array.hpp>
+#include <gamecoe/utils/error.hpp>
 #include <support/gl_context.hpp>
 #include <gtest/gtest.h>
 #include <testcoe.hpp>
@@ -37,7 +38,7 @@ TEST_F(VertexArrayTests, Creation)
         float vertices[] = { 0.0f, 0.5f, 0.0f, -0.5f, -0.5f, 0.0f, 0.5f, -0.5f, 0.0f };
         std::size_t vertex_count = 3;
 
-        auto result = vertex_array::create(vertices, vertex_count, 3);
+        auto result = vertex_array::create(vertices, 3);
         ASSERT_TRUE(result.has_value());
 
         EXPECT_FALSE(result->has_indices());
@@ -51,12 +52,43 @@ TEST_F(VertexArrayTests, Creation)
         std::size_t vertex_count = 4;
         std::size_t index_count = 6;
 
-        auto result = vertex_array::create(vertices, vertex_count, 3, indices, index_count);
+        auto result = vertex_array::create(vertices, 3, indices);
         ASSERT_TRUE(result.has_value());
 
         EXPECT_TRUE(result->has_indices());
         EXPECT_EQ(result->vertex_count(), vertex_count);
         EXPECT_EQ(result->index_count(), index_count);
+    }
+
+    // Test 3: vertex_size above 3 sets the vertex count
+    {
+        float vertices[] = { 0.0f, 0.5f, 0.0f, 1.0f, 1.0f, -0.5f, -0.5f, 0.0f, 0.0f, 0.0f };
+
+        auto result = vertex_array::create(vertices, 5);
+        ASSERT_TRUE(result.has_value());
+
+        EXPECT_EQ(result->vertex_count(), 2u);
+    }
+
+    // Test 4: vertex_size below 3 fails
+    {
+        float vertices[] = { 0.0f, 0.5f, 0.0f, -0.5f, -0.5f, 0.0f };
+
+        for (std::size_t vertex_size : { std::size_t{ 0 }, std::size_t{ 2 } })
+        {
+            auto result = vertex_array::create(vertices, vertex_size);
+            ASSERT_FALSE(result.has_value());
+            EXPECT_EQ(result.error().code, error_code::invalid_argument);
+        }
+    }
+
+    // Test 5: vertices size not divisible by vertex_size fails
+    {
+        float vertices[] = { 0.0f, 0.5f, 0.0f, -0.5f };
+
+        auto result = vertex_array::create(vertices, 3);
+        ASSERT_FALSE(result.has_value());
+        EXPECT_EQ(result.error().code, error_code::invalid_argument);
     }
 }
 
@@ -71,7 +103,7 @@ TEST_F(VertexArrayTests, MoveConstruction)
     float vertices[] = { 0.0f, 0.5f, 0.0f, -0.5f, -0.5f, 0.0f, 0.5f, -0.5f, 0.0f };
     std::size_t vertex_count = 3;
 
-    auto result = vertex_array::create(vertices, vertex_count, 3);
+    auto result = vertex_array::create(vertices, 3);
     ASSERT_TRUE(result.has_value());
 
     vertex_array moved(std::move(*result));
@@ -89,17 +121,16 @@ TEST_F(VertexArrayTests, MoveAssignmentNoDoubleDestroy)
     SKIP_IF_NO_GL();
 
     float vertices1[] = { 0.0f, 0.5f, 0.0f, -0.5f, -0.5f, 0.0f, 0.5f, -0.5f, 0.0f };
-    std::size_t vertex_count1 = 3;
 
     float vertices2[] = { -0.5f, -0.5f, 0.0f, 0.5f, -0.5f, 0.0f, 0.5f, 0.5f, 0.0f, -0.5f, 0.5f, 0.0f };
     std::uint32_t indices2[] = { 0, 1, 2, 2, 3, 0 };
     std::size_t vertex_count2 = 4;
     std::size_t index_count2 = 6;
 
-    auto result1 = vertex_array::create(vertices1, vertex_count1, 3);
+    auto result1 = vertex_array::create(vertices1, 3);
     ASSERT_TRUE(result1.has_value());
 
-    auto result2 = vertex_array::create(vertices2, vertex_count2, 3, indices2, index_count2);
+    auto result2 = vertex_array::create(vertices2, 3, indices2);
     ASSERT_TRUE(result2.has_value());
 
     vertex_array va1(std::move(*result1));

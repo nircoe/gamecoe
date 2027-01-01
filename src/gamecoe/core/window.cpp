@@ -116,13 +116,11 @@ namespace gamecoe
         glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, GAMECOE_GRAPHICS_VERSION_MAJOR);
         glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, GAMECOE_GRAPHICS_VERSION_MINOR);
 
-#if GAMECOE_OPENGL_VERSION_AT_LEAST(3, 2)
+#if GAMECOE_USE_OPENGL
         glfwWindowHint(GLFW_OPENGL_PROFILE, GAMECOE_GRAPHICS_PROFILE);
-    #if defined(__APPLE__) && GAMECOE_OPENGL_VERSION_AT_LEAST(3, 0)
+    #if defined(__APPLE__)
         glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
     #endif
-#endif
-#if GAMECOE_USE_OPENGL
         glfwWindowHint(GLFW_SAMPLES, 4);
 #endif
 
@@ -169,6 +167,16 @@ namespace gamecoe
         GAMECOE_ASSERT_GUARD(m_window, "window::close(): window is null");
 
         glfwSetWindowShouldClose(m_window, GLFW_TRUE);
+    }
+
+    std::uint32_t window::width() const noexcept
+    {
+        return m_width;
+    }
+
+    std::uint32_t window::height() const noexcept
+    {
+        return m_height;
     }
 
     float window::aspect_ratio() const noexcept

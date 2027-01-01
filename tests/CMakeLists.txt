@@ -7,6 +7,7 @@ add_executable(gamecoe_tests
     utils/env_tests.cpp
     utils/frustum_tests.cpp
     utils/collision_tests.cpp
+    utils/geometry_tests.cpp
     core/window_tests.cpp
     core/time_tests.cpp
     core/game_tests.cpp

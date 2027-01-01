@@ -42,12 +42,12 @@ namespace gamecoe
             }
 #endif
 
-#define GET_OR_CREATE_SHAPE_VA(cache, vertices, vertex_count, indices, index_count, assert_msg)                        \
+#define GET_OR_CREATE_SHAPE_VA(cache, vertices, indices, assert_msg)                                                   \
     do                                                                                                                 \
     {                                                                                                                  \
         if (!(cache))                                                                                                  \
         {                                                                                                              \
-            auto result = vertex_array::create((vertices), (vertex_count), 3, (indices), (index_count));               \
+            auto result = vertex_array::create((vertices), 3, (indices));                                              \
             GAMECOE_ASSERT_LOG(result.has_value(), (assert_msg));                                                      \
             if (result) (cache) = new vertex_array(std::move(*result));                                                \
         }                                                                                                              \
@@ -134,13 +134,18 @@ namespace gamecoe
             return m_index_buffer.has_value();
         }
 
-        std::expected<vertex_array, error> vertex_array::create([[maybe_unused]] const float *vertices,
-                                                                [[maybe_unused]] std::size_t vertex_count,
+        std::expected<vertex_array, error> vertex_array::create([[maybe_unused]] std::span<const float> vertices,
                                                                 [[maybe_unused]] std::size_t vertex_size,
-                                                                [[maybe_unused]] const std::uint32_t *indices,
-                                                                [[maybe_unused]] std::size_t index_count)
+                                                                [[maybe_unused]] std::span<const std::uint32_t> indices)
         {
 #if GAMECOE_USE_OPENGL
+            if (vertex_size < 3)
+                return std::unexpected(
+                    internal::invalid_argument("vertex_array::create(): vertex_size must be at least 3"));
+            if (vertices.size() % vertex_size != 0)
+                return std::unexpected(internal::invalid_argument(
+                    "vertex_array::create(): vertices size must be divisible by vertex_size"));
+
             std::uint32_t id = 0;
     #if GAMECOE_HAS_DSA
             glCreateVertexArrays(1, &id);
@@ -166,7 +171,7 @@ namespace gamecoe
             buffer vertex_buffer = std::move(*vertex_buffer_result);
 
             std::optional<buffer> index_buffer;
-            if (indices != nullptr)
+            if (!indices.empty())
             {
                 auto index_buffer_result = buffer::create_index_buffer();
                 if (!index_buffer_result) return std::unexpected(index_buffer_result.error());
@@ -176,12 +181,12 @@ namespace gamecoe
     #if !GAMECOE_HAS_DSA
             glBindVertexArray(id);
     #endif
-            auto vertex_upload = vertex_buffer.upload_data(vertices, vertex_count * vertex_size * sizeof(float));
+            auto vertex_upload = vertex_buffer.upload_data(vertices.data(), vertices.size_bytes());
             if (!vertex_upload) return std::unexpected(vertex_upload.error());
 
             if (index_buffer)
             {
-                auto index_upload = index_buffer->upload_data(indices, index_count * sizeof(std::uint32_t));
+                auto index_upload = index_buffer->upload_data(indices.data(), indices.size_bytes());
                 if (!index_upload) return std::unexpected(index_upload.error());
             }
 
@@ -194,7 +199,8 @@ namespace gamecoe
     #endif
 
             gc.id = 0;
-            return vertex_array{ id, std::move(vertex_buffer), std::move(index_buffer), vertex_count, index_count };
+            return vertex_array{ id, std::move(vertex_buffer), std::move(index_buffer), vertices.size() / vertex_size,
+                                 indices.size() };
 #else
             return std::unexpected(internal::make_error(error_code::unsupported_platform,
                                                         "vertex_array::create(): Only OpenGL supported at the moment"));
@@ -204,7 +210,7 @@ namespace gamecoe
         const vertex_array *vertex_array::triangle()
         {
             static constexpr auto vertices = geometry::triangle::vertices_flat();
-            GET_OR_CREATE_SHAPE_VA(g_triangle_va, vertices.data(), vertices.size() / 3, nullptr, 0,
+            GET_OR_CREATE_SHAPE_VA(g_triangle_va, vertices, std::span<const std::uint32_t>{},
                                    "vertex_array::triangle(): failed to create shape vertex array");
             return g_triangle_va;
         }
@@ -213,7 +219,7 @@ namespace gamecoe
         {
             static constexpr auto vertices = geometry::rectangle::vertices_flat();
             static constexpr auto indices = geometry::rectangle::indices();
-            GET_OR_CREATE_SHAPE_VA(g_rectangle_va, vertices.data(), vertices.size() / 3, indices.data(), indices.size(),
+            GET_OR_CREATE_SHAPE_VA(g_rectangle_va, vertices, indices,
                                    "vertex_array::rectangle(): failed to create shape vertex array");
             return g_rectangle_va;
         }
@@ -222,7 +228,7 @@ namespace gamecoe
         {
             static constexpr auto vertices = geometry::box::vertices_flat();
             static constexpr auto indices = geometry::box::indices();
-            GET_OR_CREATE_SHAPE_VA(g_box_va, vertices.data(), vertices.size() / 3, indices.data(), indices.size(),
+            GET_OR_CREATE_SHAPE_VA(g_box_va, vertices, indices,
                                    "vertex_array::box(): failed to create shape vertex array");
             return g_box_va;
         }
