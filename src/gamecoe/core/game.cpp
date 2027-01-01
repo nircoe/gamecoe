@@ -28,12 +28,6 @@
 
 #include <GLFW/glfw3.h>
 
-#if defined(__linux__) && GAMECOE_QUIET_GRAPHICS_WARNINGS
-    #include <fcntl.h>
-    #include <unistd.h>
-    #include <cstdlib>
-#endif
-
 namespace gamecoe
 {
     namespace
@@ -54,32 +48,9 @@ namespace gamecoe
         bool init_glfw()
         {
             g_glfw_errors.clear();
-
-#if defined(__linux__) && GAMECOE_QUIET_GRAPHICS_WARNINGS
-            setenv("EGL_LOG_LEVEL", "fatal", 0);
-            setenv("LIBGL_DEBUG", "quiet", 0);
-
-            // libdecor prints its warnings straight to stderr
-            std::fflush(stderr);
-            const int saved_stderr = dup(STDERR_FILENO);
-            const int dev_null = open("/dev/null", O_WRONLY);
-            if (saved_stderr >= 0 && dev_null >= 0) dup2(dev_null, STDERR_FILENO);
-            if (dev_null >= 0) close(dev_null);
-#endif
-
             const GLFWerrorfun previous = glfwSetErrorCallback(collect_glfw_error);
             const bool initialized = glfwInit();
             glfwSetErrorCallback(previous);
-
-#if defined(__linux__) && GAMECOE_QUIET_GRAPHICS_WARNINGS
-            std::fflush(stderr);
-            if (saved_stderr >= 0)
-            {
-                dup2(saved_stderr, STDERR_FILENO);
-                close(saved_stderr);
-            }
-#endif
-
             return initialized;
         }
 
@@ -249,12 +220,14 @@ namespace gamecoe
         gc.logcoe_up = true;
 
         const bool glfw_initialized = init_glfw();
-        if (!g_glfw_errors.empty() && (!glfw_initialized || !GAMECOE_QUIET_GRAPHICS_WARNINGS))
-            std::fprintf(stderr, "%s\n", g_glfw_errors.c_str());
         if (!glfw_initialized)
         {
             std::string message = "game::create(): Failed to initialize glfw";
-            if (!g_glfw_errors.empty()) message += ": " + g_glfw_errors;
+            if (!g_glfw_errors.empty())
+            {
+                std::fprintf(stderr, "%s\n", g_glfw_errors.c_str());
+                message += ": " + g_glfw_errors;
+            }
             return std::unexpected(internal::make_error(error_code::glfw_init_failure, message));
         }
         gc.glfw_up = true;
