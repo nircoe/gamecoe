@@ -45,13 +45,13 @@ jobs:
 
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v7
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         submodules: 'recursive'
 
     - name: Cache Mesa software OpenGL
       id: mesa-cache
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: mesa3d-cache
         key: mesa3d-${{ env.MESA_VERSION }}-x64
@@ -71,7 +71,7 @@ jobs:
 
     - name: Setup ccache
       if: matrix.compiler == 'gcc'
-      uses: hendrikmuhs/ccache-action@v1.2
+      uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
       with:
         key: ccache-${{ runner.os }}-${{ matrix.compiler }}-${{
           hashFiles('cmake/glfw.cmake', 'cmake/glad.cmake', 'cmake/glm.cmake',
@@ -80,11 +80,11 @@ jobs:
 
     - name: Setup MSVC dev environment
       if: matrix.compiler == 'msvc'
-      uses: ilammy/msvc-dev-cmd@v1.13.0
+      uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
 
     - name: Setup sccache
       if: matrix.compiler == 'msvc'
-      uses: mozilla-actions/sccache-action@v0.0.11
+      uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
 
     - name: Set sccache env vars
       if: matrix.compiler == 'msvc'
@@ -128,14 +128,9 @@ jobs:
 
     - name: Run tests
       working-directory: build/tests
+      env:
+        GAMECOE_REQUIRE_GL: 1
       run: |
-        set -o pipefail
         echo "Running gamecoe tests"
-        ./gamecoe_tests.exe | tee test_output.log
-        # testcoe currently reports a skipped test as failed. Narrow this back to skips only
-        # once testcoe distinguishes the two in its output.
-        if grep -qE 'Test Suite: (WindowTests|GameTests|GameMoveTests|GraphicsBufferTests|VertexArrayTests|ShaderTests|TextureTests|TransformSystemTests|CameraSystemTests|CollisionSystemTests)' test_output.log; then
-          echo "::error::A GL-dependent test suite failed or was skipped - GL context creation may have failed unexpectedly in CI"
-          exit 1
-        fi
+        ./gamecoe_tests.exe
       shell: bash

@@ -1,5 +1,6 @@
 #include <gamecoe/system/scheduler.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -48,6 +49,7 @@ namespace
 //                SchedulerTests - systems::scheduler ordering tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(SchedulerTests, "System scheduler ordering tests");
 class SchedulerTests : public ::testing::Test
 {
 };

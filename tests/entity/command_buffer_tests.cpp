@@ -8,6 +8,7 @@
 #include <support/test_utils.hpp>
 #include <glm/glm.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 #include <vector>
 
 using namespace gamecoe;
@@ -31,6 +32,7 @@ struct follow_target
 //                    CommandBufferTests - Command buffer tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(CommandBufferTests, "Command buffer tests");
 class CommandBufferTests : public ::testing::Test
 {
 protected:

@@ -1,5 +1,6 @@
 #include <gamecoe/entity/sparse_set.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -12,6 +13,7 @@ using namespace gamecoe;
 //                    SparseSetTests - Sparse set data structure tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(SparseSetTests, "Sparse set data structure tests");
 class SparseSetTests : public ::testing::Test
 {
 protected:

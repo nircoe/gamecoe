@@ -2,6 +2,7 @@
 #include <support/scene_id.hpp>
 #include <support/test_utils.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 #include <cstddef>
 #include <tuple>
 #include <type_traits>
@@ -45,6 +46,7 @@ namespace
 //                    ExtractionTests - Multi-component query tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(ExtractionTests, "Extraction system tests");
 class ExtractionTests : public ::testing::Test
 {
 protected:

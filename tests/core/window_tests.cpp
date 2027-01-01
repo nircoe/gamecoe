@@ -2,6 +2,7 @@
 #include <support/test_utils.hpp>
 #include <GLFW/glfw3.h>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 #include <utility>
 
 using namespace gamecoe;
@@ -13,6 +14,7 @@ using namespace gamecoe;
 //                    WindowTests - window class tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(WindowTests, "Window class tests");
 class WindowTests : public ::testing::Test
 {
 protected:

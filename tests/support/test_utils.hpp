@@ -3,6 +3,7 @@
 #include <gamecoe/component/transform.hpp>
 #include <gamecoe/entity/command_buffer.hpp>
 #include <gamecoe/entity/entities.hpp>
+#include <gamecoe/utils/env.hpp>
 #include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
 #include <glm/gtc/epsilon.hpp>
@@ -11,17 +12,27 @@
 #include <algorithm>
 #include <tuple>
 #include <vector>
+// GAMECOE_REQUIRE_GL=1 turns a skip into a failure, for machines that must have a GL context
 #define SKIP_IF_NOT(condition, message)                                                                                \
     do                                                                                                                 \
     {                                                                                                                  \
         if (!(condition))                                                                                              \
         {                                                                                                              \
+            if (test_utils::gl_required())                                                                             \
+            {                                                                                                          \
+                GTEST_FAIL() << message;                                                                               \
+            }                                                                                                          \
             GTEST_SKIP() << message;                                                                                   \
         }                                                                                                              \
     } while (0)
 
 namespace test_utils
 {
+    inline bool gl_required()
+    {
+        return gamecoe::internal::get_env("GAMECOE_REQUIRE_GL") == "1";
+    }
+
     // A visible window can fail to create on headless CI (e.g. macOS runners); an invisible
     // GL context still works fine there.
     inline void init_headless_gl()

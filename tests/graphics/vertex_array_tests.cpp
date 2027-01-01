@@ -1,6 +1,7 @@
 #include <gamecoe/graphics/vertex_array.hpp>
 #include <support/gl_context.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
@@ -12,6 +13,7 @@ using namespace gamecoe::graphics;
 //              VertexArrayTests - graphics::vertex_array class tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(VertexArrayTests, "Vertex array class tests");
 class VertexArrayTests : public GLContextTest
 {
 protected:

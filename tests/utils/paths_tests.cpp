@@ -1,5 +1,6 @@
 #include <gamecoe/utils/paths.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 #include <filesystem>
 #include <string>
 
@@ -9,6 +10,7 @@ using namespace gamecoe;
 //                 PathsTests - Executable path resolution tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(PathsTests, "Executable path resolution tests");
 class PathsTests : public ::testing::Test
 {
 };

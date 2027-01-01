@@ -2,6 +2,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 #include <limits>
 
 using namespace gamecoe;
@@ -19,6 +20,7 @@ namespace
 //                  FrustumTests - frustum planes and sphere test
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(FrustumTests, "Frustum planes and sphere test");
 class FrustumTests : public ::testing::Test
 {
 protected:

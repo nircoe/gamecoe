@@ -5,6 +5,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 #include <cstddef>
 
 using namespace gamecoe;
@@ -14,6 +15,7 @@ using namespace test_utils;
 //             CameraMatricesTests - camera matrices component tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(CameraMatricesTests, "Camera matrices component tests");
 class CameraMatricesTests : public ::testing::Test
 {
 protected:

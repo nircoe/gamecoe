@@ -9,6 +9,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 #include <cstddef>
 #include <optional>
 #include <utility>
@@ -20,6 +21,7 @@ using namespace test_utils;
 //             TransformSystemTests - transform hierarchy system tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(TransformSystemTests, "Transform hierarchy system tests");
 class TransformSystemTests : public ::testing::Test
 {
 protected:

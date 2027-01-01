@@ -15,6 +15,7 @@
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 #include <array>
 #include <cmath>
 #include <limits>
@@ -94,6 +95,7 @@ namespace
 //             CameraSystemTests - camera matrices system tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(CameraSystemTests, "Camera matrices system tests");
 class CameraSystemTests : public ::testing::Test
 {
 protected:

@@ -1,5 +1,6 @@
 #include <gamecoe/component/parent_child.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 
 using namespace gamecoe;
 
@@ -7,6 +8,7 @@ using namespace gamecoe;
 //                    ParentTests - parent component tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(ParentTests, "Parent component tests");
 class ParentTests : public ::testing::Test
 {
 protected:
@@ -46,6 +48,7 @@ TEST_F(ParentTests, AssignParent)
 //                  ChildrenTests - children component tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(ChildrenTests, "Children component tests");
 class ChildrenTests : public ::testing::Test
 {
 protected:

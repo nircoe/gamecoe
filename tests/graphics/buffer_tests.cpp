@@ -3,6 +3,7 @@
 #include <support/gl_context.hpp>
 #include <glad/gl.h>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 #include <cstdint>
 #include <utility>
 
@@ -13,6 +14,7 @@ using namespace gamecoe::graphics;
 //              GraphicsBufferTests - graphics::buffer class tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(GraphicsBufferTests, "Graphics buffer class tests");
 class GraphicsBufferTests : public GLContextTest
 {
 };

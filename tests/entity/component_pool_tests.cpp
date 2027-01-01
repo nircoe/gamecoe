@@ -1,5 +1,6 @@
 #include <gamecoe/entity/component_pool.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -78,6 +79,7 @@ struct lifetime_tracker
 //                    ComponentPoolTests - Component pool wrapper tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(ComponentPoolTests, "Component pool wrapper tests");
 class ComponentPoolTests : public ::testing::Test
 {
 protected:

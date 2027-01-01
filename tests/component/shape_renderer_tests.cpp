@@ -1,6 +1,7 @@
 #include <gamecoe/component/shape_renderer.hpp>
 #include <gamecoe/utils/colors.hpp>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 
 using namespace gamecoe;
 
@@ -8,6 +9,7 @@ using namespace gamecoe;
 //              ShapeRendererTests - shape_renderer component tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(ShapeRendererTests, "Shape renderer component tests");
 class ShapeRendererTests : public ::testing::Test
 {
 protected:

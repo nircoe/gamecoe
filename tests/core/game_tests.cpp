@@ -12,6 +12,7 @@
 #include <support/test_utils.hpp>
 #include <GLFW/glfw3.h>
 #include <gtest/gtest.h>
+#include <testcoe.hpp>
 #include <algorithm>
 #include <cstddef>
 #include <initializer_list>
@@ -164,6 +165,7 @@ namespace
 //              GameTests - game class tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(GameTests, "Game class tests");
 class GameTests : public ::testing::Test
 {
 protected:
@@ -1365,6 +1367,7 @@ TEST_F(GameTests, SecondCreateFailsWhileFirstAlive)
 //              GameMoveTests - game move tests
 //==============================================================================
 
+TESTCOE_DESCRIBE_SUITE(GameMoveTests, "Game move tests");
 class GameMoveTests : public ::testing::Test
 {
 };
