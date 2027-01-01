@@ -31,6 +31,7 @@ jobs:
             compiler: gcc
             cmake-generator: 'Ninja'
             cmake-options: '-DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++'
+            feature-flags: '-DGAMECOE_LOGGING=OFF -DGAMECOE_AUDIO=OFF'
 
           # Linux with Clang (libc++, not libstdc++ - libstdc++'s <expected> is incompatible with Clang)
           - name: "Linux Clang"
@@ -38,6 +39,7 @@ jobs:
             cmake-generator: 'Ninja'
             cmake-options: '-DCMAKE_C_COMPILER=clang-22 -DCMAKE_CXX_COMPILER=clang++-22
               -DCMAKE_CXX_FLAGS=-stdlib=libc++ -DCMAKE_EXE_LINKER_FLAGS=-stdlib=libc++'
+            feature-flags: '-DGAMECOE_LOGGING=ON -DGAMECOE_AUDIO=ON -DSOUNDCOE_ONLY_NULL_BACKEND=ON'
 
     steps:
     - name: Checkout repository
@@ -67,7 +69,7 @@ jobs:
     - name: Configure CMake
       run: |
         GL_VERSION_FLAGS="-DGAMECOE_GRAPHICS_VERSION_MAJOR=$GAMECOE_HEADLESS_GL_MAJOR -DGAMECOE_GRAPHICS_VERSION_MINOR=$GAMECOE_HEADLESS_GL_MINOR"
-        CMAKE_FEATURE_FLAGS="-DGAMECOE_USE_SOUNDCOE=ON -DGAMECOE_USE_LOGCOE=ON -DGAMECOE_BUILD_TESTS=ON -DGAMECOE_GLFW_WAYLAND=OFF -DSOUNDCOE_ONLY_NULL_BACKEND=ON"
+        CMAKE_FEATURE_FLAGS="${{ matrix.feature-flags }} -DGAMECOE_BUILD_TESTS=ON -DGAMECOE_GLFW_WAYLAND=OFF"
         if [ "${{ matrix.compiler }}" == "clang" ]; then
           # OpenAL-Soft's vendored fmt 11.1.1 uses malloc/free without including <cstdlib> itself,
           # which libc++ (unlike libstdc++) doesn't pull in transitively here - force-include it.
@@ -153,7 +155,7 @@ jobs:
         cmake -B build -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ \
           -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="--coverage -fprofile-update=atomic" \
           -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-          -DGAMECOE_USE_SOUNDCOE=ON -DGAMECOE_USE_LOGCOE=ON -DGAMECOE_BUILD_TESTS=ON \
+          -DGAMECOE_AUDIO=ON -DGAMECOE_LOGGING=ON -DGAMECOE_BUILD_TESTS=ON \
           -DGAMECOE_GLFW_WAYLAND=OFF -DSOUNDCOE_ONLY_NULL_BACKEND=ON \
           -DGAMECOE_GRAPHICS_VERSION_MAJOR=$GAMECOE_HEADLESS_GL_MAJOR \
           -DGAMECOE_GRAPHICS_VERSION_MINOR=$GAMECOE_HEADLESS_GL_MINOR

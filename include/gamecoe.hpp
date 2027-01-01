@@ -11,9 +11,9 @@
 #include <gamecoe/utils/colors.hpp>
 
 // gamecoe toolkit libraries headers
-#if GAMECOE_USE_LOGCOE
+#if GAMECOE_LOGGING
     #include <logcoe.hpp>
 #endif
-#if GAMECOE_USE_SOUNDCOE
+#if GAMECOE_AUDIO
     #include <soundcoe.hpp>
 #endif

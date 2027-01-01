@@ -33,17 +33,6 @@ function(gamecoe_fetch_glfw)
         endif()
         set(GLFW_BUILD_WAYLAND ${GAMECOE_GLFW_WAYLAND} CACHE BOOL "" FORCE)
         set(GLFW_BUILD_X11 ${GAMECOE_GLFW_X11} CACHE BOOL "" FORCE)
-
-        option(GAMECOE_QUIET_GRAPHICS_WARNINGS "Suppress system graphics warnings (libdecor, Mesa)" ON)
-        if(GAMECOE_QUIET_GRAPHICS_WARNINGS)
-            message(STATUS "[gamecoe] Graphics warnings suppressed")
-            message(STATUS "[gamecoe] To show warnings: \"set(GAMECOE_QUIET_GRAPHICS_WARNINGS OFF)\" before fetching gamecoe")
-            set(GAMECOE_QUIET_GRAPHICS_WARNINGS 1)
-        else()
-            message(STATUS "[gamecoe] Showing all graphics warnings")
-            message(STATUS "[gamecoe] To suppress: \"set(GAMECOE_QUIET_GRAPHICS_WARNINGS ON)\" before fetching gamecoe")
-            set(GAMECOE_QUIET_GRAPHICS_WARNINGS 0)
-        endif()
     endif()
 
     FetchContent_Declare(

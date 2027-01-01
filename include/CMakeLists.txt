@@ -12,8 +12,8 @@ target_compile_features(gamecoe_headers INTERFACE cxx_std_23)
 target_link_libraries(gamecoe_headers
     INTERFACE
         glm::glm-header-only
-        $<$<BOOL:${GAMECOE_USE_LOGCOE}>:logcoe>
-        $<$<BOOL:${GAMECOE_USE_SOUNDCOE}>:soundcoe>
+        $<$<BOOL:${GAMECOE_LOGGING}>:logcoe>
+        $<$<BOOL:${GAMECOE_AUDIO}>:soundcoe>
 )
 
 install(

@@ -18,6 +18,8 @@ include(FetchContent)
 include(cmake/gamecoe_config.cmake)
 
 option(GAMECOE_BUILD_TESTS "Build the gamecoe test suite" OFF)
+option(GAMECOE_LOGGING "Log through logcoe" OFF)
+option(GAMECOE_AUDIO "Play audio through soundcoe" OFF)
 
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Debug)
