@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
+#include <cstdio>
 #include <format>
 #include <limits>
 #include <string>
@@ -27,6 +28,12 @@
 
 #include <GLFW/glfw3.h>
 
+#if defined(__linux__) && GAMECOE_QUIET_GRAPHICS_WARNINGS
+    #include <fcntl.h>
+    #include <unistd.h>
+    #include <cstdlib>
+#endif
+
 namespace gamecoe
 {
     namespace
@@ -36,6 +43,45 @@ namespace gamecoe
         constexpr const char *CAMERA_SYSTEM_NAME = "camera_system";
 
         bool g_game_alive = false;
+        std::string g_glfw_errors;
+
+        void collect_glfw_error(int, const char *description)
+        {
+            if (!g_glfw_errors.empty()) g_glfw_errors += '\n';
+            g_glfw_errors += description;
+        }
+
+        bool init_glfw()
+        {
+            g_glfw_errors.clear();
+
+#if defined(__linux__) && GAMECOE_QUIET_GRAPHICS_WARNINGS
+            setenv("EGL_LOG_LEVEL", "fatal", 0);
+            setenv("LIBGL_DEBUG", "quiet", 0);
+
+            // libdecor prints its warnings straight to stderr
+            std::fflush(stderr);
+            const int saved_stderr = dup(STDERR_FILENO);
+            const int dev_null = open("/dev/null", O_WRONLY);
+            if (saved_stderr >= 0 && dev_null >= 0) dup2(dev_null, STDERR_FILENO);
+            if (dev_null >= 0) close(dev_null);
+#endif
+
+            const GLFWerrorfun previous = glfwSetErrorCallback(collect_glfw_error);
+            const bool initialized = glfwInit();
+            glfwSetErrorCallback(previous);
+
+#if defined(__linux__) && GAMECOE_QUIET_GRAPHICS_WARNINGS
+            std::fflush(stderr);
+            if (saved_stderr >= 0)
+            {
+                dup2(saved_stderr, STDERR_FILENO);
+                close(saved_stderr);
+            }
+#endif
+
+            return initialized;
+        }
 
         void shutdown_subsystems(bool logcoe_up, bool glfw_up, bool soundcoe_up)
         {
@@ -202,9 +248,15 @@ namespace gamecoe
         logcoe::initialize(logcoe::LogLevel::DEBUG, title);
         gc.logcoe_up = true;
 
-        if (!glfwInit())
-            return std::unexpected(
-                internal::make_error(error_code::glfw_init_failure, "game::create(): Failed to initialize glfw"));
+        const bool glfw_initialized = init_glfw();
+        if (!g_glfw_errors.empty() && (!glfw_initialized || !GAMECOE_QUIET_GRAPHICS_WARNINGS))
+            std::fprintf(stderr, "%s\n", g_glfw_errors.c_str());
+        if (!glfw_initialized)
+        {
+            std::string message = "game::create(): Failed to initialize glfw";
+            if (!g_glfw_errors.empty()) message += ": " + g_glfw_errors;
+            return std::unexpected(internal::make_error(error_code::glfw_init_failure, message));
+        }
         gc.glfw_up = true;
 
         auto main_window = gamecoe::window::create(title, width, height);
