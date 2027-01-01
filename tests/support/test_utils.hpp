@@ -3,14 +3,13 @@
 #include <gamecoe/component/transform.hpp>
 #include <gamecoe/entity/command_buffer.hpp>
 #include <gamecoe/entity/entities.hpp>
+#include <gamecoe/utils/env.hpp>
 #include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
 #include <glm/gtc/epsilon.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <gtest/gtest.h>
 #include <algorithm>
-#include <cstdlib>
-#include <string_view>
 #include <tuple>
 #include <vector>
 // GAMECOE_REQUIRE_GL=1 turns a skip into a failure, for machines that must have a GL context
@@ -31,12 +30,7 @@ namespace test_utils
 {
     inline bool gl_required()
     {
-// MSVC rejects std::getenv under /WX
-#ifdef _MSC_VER
-    #pragma warning(suppress : 4996)
-#endif
-        const char *value = std::getenv("GAMECOE_REQUIRE_GL");
-        return value && std::string_view(value) == "1";
+        return gamecoe::internal::get_env("GAMECOE_REQUIRE_GL") == "1";
     }
 
     // A visible window can fail to create on headless CI (e.g. macOS runners); an invisible

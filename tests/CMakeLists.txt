@@ -4,6 +4,7 @@ add_executable(gamecoe_tests
     namespace_tests.cpp
     utils/colors_tests.cpp
     utils/paths_tests.cpp
+    utils/env_tests.cpp
     utils/frustum_tests.cpp
     utils/collision_tests.cpp
     core/window_tests.cpp
