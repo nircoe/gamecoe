@@ -20,8 +20,8 @@
     - **Shader Preprocessing**: gamecoe auto-injects `#version` and `#define` macros into your shaders
 - **Rendering**: Basic Shape rendering support (only triangle, rectangle, box, circle and sphere at the moment) with Frustum Culling
 - **Collisions**: Basic Shape collider support (only xy-plane 2D objects are supported at the moment - triangle, rectangle and circle)
-- **Multi Active Scene Support**: Want to build a bigger world with more than 1 active Scene at a time? 
-                                  Want to make the pause menu a separated Scene so your code will be more organized? 
+- **Multi Active Scene Support**: Want to build a bigger world with more than 1 active Scene at a time?
+                                  Want to make the pause menu a separated Scene so your code will be more organized?
                                   gamecoe supports it!
 - **gamecoe structure**: gamecoe holds several namespaces
     - **gamecoe**: The main namespace, built out of a few modules -
@@ -36,15 +36,15 @@
         #include <timecoe.hpp>
         float deltaTime = timecoe::deltaTime();
         ```
-    - **colorcoe**: Use one of 140 built-in colors from the colorcoe:: namespace, 
+    - **colorcoe**: Use one of 140 built-in colors from the colorcoe:: namespace,
                     or a custom color of your own with the gamecoe::Color class!
         ```cpp
         #include <colorcoe.hpp>
         auto green = colorcoe::green();
         gamecoe::Color myColor(108, 92, 236, 98);
         ```
-    - **inputcoe**: Full basic keyboard and mouse input tracking, want to know if a key/button just got clicked? 
-                    if it's being held down? what is the position of the mouse? 
+    - **inputcoe**: Full basic keyboard and mouse input tracking, want to know if a key/button just got clicked?
+                    if it's being held down? what is the position of the mouse?
                     you can find this functionality and more in the inputcoe:: namespace!
         ```cpp
         #include <inputcoe.hpp>
@@ -52,18 +52,18 @@
         auto mousePosition = inputcoe::mousePosition();
         if (inputcoe::released(inputcoe::MouseButton::Left)) { /* do something */ }
         ```
-- **gamecoe toolkit**: Use a variety of our in-house tools for better game development experience with gamecoe. 
+- **gamecoe toolkit**: Use a variety of our in-house tools for better game development experience with gamecoe.
                        All are optional, to avoid bloatware.
-    - **logcoe**: Feel free to use our in-house tool [logcoe](https://github.com/nircoe/logcoe) as your logger during development, 
+    - **logcoe**: Feel free to use our in-house tool [logcoe](https://github.com/nircoe/logcoe) as your logger during development,
                   logcoe comes built-in with gamecoe!
-        Just add `set(GAMECOE_USE_LOGCOE ON)` in your CMake files before fetching gamecoe, and you are good to go!
+        Just add `set(GAMECOE_LOGGING ON)` in your CMake files before fetching gamecoe, and you are good to go!
         ```cpp
         logcoe::debug("Player got 1 coin!");
         logcoe::error("Enemy has negative HP!");
         ```
-    - **soundcoe**: Feel free to use our in-house tool [soundcoe](https://github.com/nircoe/soundcoe) for your game sound management, 
+    - **soundcoe**: Feel free to use our in-house tool [soundcoe](https://github.com/nircoe/soundcoe) for your game sound management,
                     soundcoe comes built-in with gamecoe!
-        Just add `set(GAMECOE_USE_SOUNDCOE ON)` in your CMake files before fetching gamecoe, and you are good to go!
+        Just add `set(GAMECOE_AUDIO ON)` in your CMake files before fetching gamecoe, and you are good to go!
         ```cpp
         soundcoe::playMusic("boss_fight.wav");
         soundcoe::playSound("hit.mp3");

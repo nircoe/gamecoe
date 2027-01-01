@@ -3,7 +3,7 @@
 #include <GLFW/glfw3.h>
 #include <unordered_map>
 
-#if GAMECOE_USE_LOGCOE
+#if GAMECOE_LOGGING
     #include <logcoe.hpp>
 #endif
 

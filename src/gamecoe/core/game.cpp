@@ -169,7 +169,7 @@ namespace gamecoe
                                             std::uint32_t height,
                                             const color &background_color,
                                             logcoe::LogLevel log_level
-#if GAMECOE_USE_SOUNDCOE
+#if GAMECOE_AUDIO
                                             ,
                                             const soundcoe::init_config &soundcoe_config
 #endif
@@ -221,7 +221,7 @@ namespace gamecoe
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 #endif
 
-#if GAMECOE_USE_SOUNDCOE
+#if GAMECOE_AUDIO
         auto audio_dir = resolve_path(soundcoe_config.audioRootDirectory);
         if (!audio_dir) return std::unexpected(audio_dir.error());
 

@@ -50,7 +50,7 @@ if(WIN32)
 endif()
 
 # game::create() needs soundcoe's default audio root to exist next to the test binary
-if(GAMECOE_USE_SOUNDCOE)
+if(GAMECOE_AUDIO)
     add_custom_command(TARGET gamecoe_tests POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:gamecoe_tests>/assets/audio)
 endif()

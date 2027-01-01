@@ -6,7 +6,7 @@
 #include <iterator>
 #include <utility>
 
-#if GAMECOE_USE_LOGCOE
+#if GAMECOE_LOGGING
     #include <logcoe.hpp>
 #endif
 

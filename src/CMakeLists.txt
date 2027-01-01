@@ -17,8 +17,8 @@ target_link_libraries(gamecoe
     PUBLIC
         glm::glm-header-only
         gamecoe_headers
-        $<$<BOOL:${GAMECOE_USE_LOGCOE}>:logcoe>
-        $<$<BOOL:${GAMECOE_USE_SOUNDCOE}>:soundcoe>
+        $<$<BOOL:${GAMECOE_LOGGING}>:logcoe>
+        $<$<BOOL:${GAMECOE_AUDIO}>:soundcoe>
         # datacoe
         # poolcoe
         # testcoe

@@ -6,7 +6,7 @@
 #include <expected>
 #include <string>
 
-#if GAMECOE_USE_LOGCOE
+#if GAMECOE_LOGGING
     #include <logcoe.hpp>
 #endif
 

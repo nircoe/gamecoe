@@ -27,11 +27,11 @@
 #include <utility>
 #include <vector>
 
-#if GAMECOE_USE_LOGCOE
+#if GAMECOE_LOGGING
     #include <logcoe.hpp>
 #endif
 
-#if GAMECOE_USE_SOUNDCOE
+#if GAMECOE_AUDIO
     #include <soundcoe.hpp>
 #endif
 
@@ -122,7 +122,7 @@ namespace gamecoe
             std::uint32_t height = 600,
             const color &background_color = colors::dark_slate_gray(),
             logcoe::LogLevel log_level = logcoe::LogLevel::DEBUG
-#if GAMECOE_USE_SOUNDCOE
+#if GAMECOE_AUDIO
             ,
             const soundcoe::init_config &soundcoe_config = soundcoe::init_config{}
 #endif
