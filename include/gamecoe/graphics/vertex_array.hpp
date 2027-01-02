@@ -45,11 +45,6 @@ namespace gamecoe
             [[nodiscard]] static std::expected<vertex_array, error> create(std::span<const float> vertices,
                                                                            std::size_t vertex_size,
                                                                            std::span<const std::uint32_t> indices = {});
-
-            [[nodiscard]] static const vertex_array *triangle();
-            [[nodiscard]] static const vertex_array *rectangle();
-            [[nodiscard]] static const vertex_array *box();
-            static void destroy_shape_vertex_arrays();
         };
     } // namespace graphics
 } // namespace gamecoe

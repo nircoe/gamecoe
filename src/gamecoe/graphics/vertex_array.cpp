@@ -1,6 +1,5 @@
 #include <gamecoe/graphics/vertex_array.hpp>
 #include <gamecoe/utils/error_handler.hpp>
-#include <gamecoe/utils/geometry.hpp>
 #include <gamecoe_config.hpp>
 #include <utility>
 
@@ -14,12 +13,6 @@ namespace gamecoe
     {
         namespace
         {
-            // Leaked if destroy_shape_vertex_arrays() is never called, safer than a destructor
-            // running after the GL context is gone.
-            vertex_array *g_triangle_va = nullptr;
-            vertex_array *g_rectangle_va = nullptr;
-            vertex_array *g_box_va = nullptr;
-
 #if GAMECOE_USE_OPENGL
             void setup_vertex_attributes([[maybe_unused]] std::uint32_t vao_id,
                                          [[maybe_unused]] std::uint32_t vertex_buffer_id,
@@ -41,17 +34,6 @@ namespace gamecoe
     #endif
             }
 #endif
-
-#define GET_OR_CREATE_SHAPE_VA(cache, vertices, indices, assert_msg)                                                   \
-    do                                                                                                                 \
-    {                                                                                                                  \
-        if (!(cache))                                                                                                  \
-        {                                                                                                              \
-            auto result = vertex_array::create((vertices), 3, (indices));                                              \
-            GAMECOE_ASSERT_LOG(result.has_value(), (assert_msg));                                                      \
-            if (result) (cache) = new vertex_array(std::move(*result));                                                \
-        }                                                                                                              \
-    } while (0)
         } // namespace
 
         vertex_array::vertex_array(std::uint32_t id,
@@ -205,42 +187,6 @@ namespace gamecoe
             return std::unexpected(internal::make_error(error_code::unsupported_platform,
                                                         "vertex_array::create(): Only OpenGL supported at the moment"));
 #endif
-        }
-
-        const vertex_array *vertex_array::triangle()
-        {
-            static constexpr auto vertices = geometry::triangle::vertices_flat();
-            GET_OR_CREATE_SHAPE_VA(g_triangle_va, vertices, std::span<const std::uint32_t>{},
-                                   "vertex_array::triangle(): failed to create shape vertex array");
-            return g_triangle_va;
-        }
-
-        const vertex_array *vertex_array::rectangle()
-        {
-            static constexpr auto vertices = geometry::rectangle::vertices_flat();
-            static constexpr auto indices = geometry::rectangle::indices();
-            GET_OR_CREATE_SHAPE_VA(g_rectangle_va, vertices, indices,
-                                   "vertex_array::rectangle(): failed to create shape vertex array");
-            return g_rectangle_va;
-        }
-
-        const vertex_array *vertex_array::box()
-        {
-            static constexpr auto vertices = geometry::box::vertices_flat();
-            static constexpr auto indices = geometry::box::indices();
-            GET_OR_CREATE_SHAPE_VA(g_box_va, vertices, indices,
-                                   "vertex_array::box(): failed to create shape vertex array");
-            return g_box_va;
-        }
-
-        // Must be called before the window/context is destroyed.
-        void vertex_array::destroy_shape_vertex_arrays()
-        {
-            for (vertex_array **cache : { &g_triangle_va, &g_rectangle_va, &g_box_va })
-            {
-                delete *cache;
-                *cache = nullptr;
-            }
         }
     } // namespace graphics
 } // namespace gamecoe

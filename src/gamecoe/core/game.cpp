@@ -6,7 +6,6 @@
 #include <gamecoe/core/game.hpp>
 #include <gamecoe/core/input.hpp>
 #include <gamecoe/core/time.hpp>
-#include <gamecoe/graphics/vertex_array.hpp>
 #include <gamecoe/system/camera_system.hpp>
 #include <gamecoe/system/transform_system.hpp>
 #include <gamecoe/utils/error_handler.hpp>
@@ -147,7 +146,8 @@ namespace gamecoe
         }
     } // namespace
 
-    game::game(gamecoe::window &&main_window, const color &background_color) : m_window(std::move(main_window))
+    game::game(gamecoe::window &&main_window, graphics::shape_batch &&shape_batch, const color &background_color)
+        : m_window(std::move(main_window)), m_shape_batch(std::move(shape_batch))
     {
         set_background_color(background_color);
 
@@ -160,12 +160,13 @@ namespace gamecoe
 
     game::game(game &&other) noexcept
         : m_entities(std::move(other.m_entities)), m_window(std::move(other.m_window)),
-          m_scenes(std::move(other.m_scenes)), m_active_scenes(std::move(other.m_active_scenes)),
-          m_pending_scene_ops(std::move(other.m_pending_scene_ops)), m_systems(std::move(other.m_systems)),
-          m_system_hints(std::move(other.m_system_hints)), m_destroy_queue(std::move(other.m_destroy_queue)),
-          m_contact_pairs(std::move(other.m_contact_pairs)), m_default_camera(other.m_default_camera),
-          m_active_camera(other.m_active_camera), m_separated_layers(other.m_separated_layers),
-          m_background_color(other.m_background_color), m_playing(other.m_playing)
+          m_shape_batch(std::move(other.m_shape_batch)), m_scenes(std::move(other.m_scenes)),
+          m_active_scenes(std::move(other.m_active_scenes)), m_pending_scene_ops(std::move(other.m_pending_scene_ops)),
+          m_systems(std::move(other.m_systems)), m_system_hints(std::move(other.m_system_hints)),
+          m_destroy_queue(std::move(other.m_destroy_queue)), m_contact_pairs(std::move(other.m_contact_pairs)),
+          m_default_camera(other.m_default_camera), m_active_camera(other.m_active_camera),
+          m_separated_layers(other.m_separated_layers), m_background_color(other.m_background_color),
+          m_playing(other.m_playing)
     {
         other.m_window.reset();
     }
@@ -175,7 +176,7 @@ namespace gamecoe
         if (!m_window.has_value()) return; // already moved from, nothing to clean up
 
         m_entities.clear();
-        graphics::vertex_array::destroy_shape_vertex_arrays();
+        m_shape_batch.reset();
         m_window.reset();
         shutdown_subsystems(true, true, true);
         g_game_alive = false;
@@ -247,6 +248,9 @@ namespace gamecoe
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 #endif
 
+        auto shape_batch = graphics::shape_batch::create();
+        if (!shape_batch) return std::unexpected(shape_batch.error());
+
 #if GAMECOE_AUDIO
         auto audio_dir = resolve_path(soundcoe_config.audioRootDirectory);
         if (!audio_dir) return std::unexpected(audio_dir.error());
@@ -265,7 +269,7 @@ namespace gamecoe
         logcoe::setLogLevel(log_level);
         logcoe::info("game::create(): created \"" + title + "\"");
 
-        return game{ std::move(*main_window), background_color };
+        return game{ std::move(*main_window), std::move(*shape_batch), background_color };
     }
 
     gamecoe::entities &game::entities()

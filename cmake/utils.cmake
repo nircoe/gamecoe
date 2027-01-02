@@ -1,18 +1,14 @@
-function(gamecoe_copy_assets_to_build_root exe)
-    if(DEFINED GAMECOE_SOURCE_ROOT_DIR)
-        set(GAMECOE_ASSETS_PATH ${GAMECOE_SOURCE_ROOT_DIR}/assets)
-    elseif(DEFINED gamecoe_SOURCE_DIR)
-        set(GAMECOE_ASSETS_PATH ${gamecoe_SOURCE_DIR}/assets)
-    else()
-        message(FATAL_ERROR "[gamecoe] Cannot determine gamecoe source directory")
-    endif()
+function(gamecoe_embed_shaders target_name)
+    foreach(shader_file shape_2d.vert shape_2d.frag)
+        set(shader_path ${GAMECOE_SOURCE_ROOT_DIR}/assets/shaders/${shader_file})
+        string(MAKE_C_IDENTIFIER ${shader_file} shader_name)
+        file(READ ${shader_path} ${shader_name})
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${shader_path})
+    endforeach()
 
-    add_custom_command(TARGET ${exe} POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-        ${GAMECOE_ASSETS_PATH} $<TARGET_FILE_DIR:${exe}>/gamecoe
-        COMMENT "[gamecoe] Copying gamecoe assets to build root"
-        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
-    )
+    set(generated_source ${CMAKE_CURRENT_BINARY_DIR}/generated/shaders/shaders.cpp)
+    configure_file(${GAMECOE_SOURCE_ROOT_DIR}/cmake/shaders.cpp.in ${generated_source} @ONLY)
+    target_sources(${target_name} PRIVATE ${generated_source})
 endfunction()
 
 function(gamecoe_enable_strict_warnings target_name)

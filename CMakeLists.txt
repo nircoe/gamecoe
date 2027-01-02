@@ -45,6 +45,7 @@ gamecoe_generate_config_header()
 message(STATUS "[gamecoe] Building gamecoe library...")
 add_subdirectory(include)
 add_subdirectory(src)
+gamecoe_embed_shaders(gamecoe)
 
 if(GAMECOE_BUILD_TESTS)
     add_subdirectory(tests)
@@ -57,7 +58,5 @@ endif()
 #     PRIVATE
 #         gamecoe
 # )
-
-# gamecoe_copy_assets_to_build_root(tester)
 
 # gamecoe_enable_strict_warnings(tester)

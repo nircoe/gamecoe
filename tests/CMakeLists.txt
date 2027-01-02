@@ -15,6 +15,7 @@ add_executable(gamecoe_tests
     graphics/vertex_array_tests.cpp
     graphics/shader_tests.cpp
     graphics/texture_tests.cpp
+    graphics/shape_batch_tests.cpp
     entity/entity_tests.cpp
     entity/sparse_set_tests.cpp
     entity/component_pool_tests.cpp

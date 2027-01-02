@@ -17,12 +17,6 @@ using namespace gamecoe::graphics;
 TESTCOE_DESCRIBE_SUITE(VertexArrayTests, "Vertex array class tests");
 class VertexArrayTests : public GLContextTest
 {
-protected:
-    static void TearDownTestSuite()
-    {
-        vertex_array::destroy_shape_vertex_arrays();
-        GLContextTest::TearDownTestSuite();
-    }
 };
 
 //==============================================================================
@@ -144,46 +138,4 @@ TEST_F(VertexArrayTests, MoveAssignmentNoDoubleDestroy)
     EXPECT_TRUE(va1.has_indices());
     EXPECT_EQ(va1.vertex_count(), vertex_count2);
     EXPECT_EQ(va1.index_count(), index_count2);
-}
-
-//==============================================================================
-//                        Shape Cache
-//==============================================================================
-
-TEST_F(VertexArrayTests, ShapeCache)
-{
-    SKIP_IF_NO_GL();
-
-    // Test 1: shape cache returns valid instances
-    {
-        const vertex_array *triangle_va = vertex_array::triangle();
-        const vertex_array *rectangle_va = vertex_array::rectangle();
-        const vertex_array *box_va = vertex_array::box();
-
-        EXPECT_NE(triangle_va, nullptr);
-        EXPECT_NE(rectangle_va, nullptr);
-        EXPECT_NE(box_va, nullptr);
-    }
-
-    // Test 2: shape cache returns the same pointer
-    {
-        const vertex_array *first = vertex_array::triangle();
-        const vertex_array *second = vertex_array::triangle();
-
-        EXPECT_EQ(first, second);
-    }
-
-    // Test 3: destroy_shape_vertex_arrays() rebuilds a fresh instance
-    {
-        const vertex_array *before = vertex_array::triangle();
-        ASSERT_NE(before, nullptr);
-
-        // Regression guard: destroy_shape_vertex_arrays() must null the shape cache pointers, so
-        // triangle() rebuilds instead of returning freed memory.
-        vertex_array::destroy_shape_vertex_arrays();
-
-        const vertex_array *after = vertex_array::triangle();
-        ASSERT_NE(after, nullptr);
-        EXPECT_GT(after->vertex_count(), 0u);
-    }
 }
