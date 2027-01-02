@@ -6,5 +6,7 @@ namespace gamecoe
     {
         extern const char *const SHAPE_2D_VERT = R"glsl(@shape_2d_vert@)glsl";
         extern const char *const SHAPE_2D_FRAG = R"glsl(@shape_2d_frag@)glsl";
+        extern const char *const SPHERE_VERT = R"glsl(@sphere_vert@)glsl";
+        extern const char *const SPHERE_FRAG = R"glsl(@sphere_frag@)glsl";
     } // namespace internal
 } // namespace gamecoe

@@ -41,11 +41,16 @@ namespace gamecoe
 
             std::vector<gpu_instance> m_instances;
             shader m_shape_2d;
-            vertex_array m_quad;
+            shader m_sphere;
+            vertex_array m_cube;
             buffer m_instance_buffer;
             buffer m_camera_buffer;
 
-            shape_batch(shader &&shape_2d, vertex_array &&quad, buffer &&instance_buffer, buffer &&camera_buffer);
+            shape_batch(shader &&shape_2d,
+                        shader &&sphere,
+                        vertex_array &&cube,
+                        buffer &&instance_buffer,
+                        buffer &&camera_buffer);
 
         public:
             [[nodiscard]] static std::expected<shape_batch, error> create();
@@ -54,6 +59,7 @@ namespace gamecoe
             // With depth writes off, a later shape always covers an earlier one. With depth writes on, a nearer
             // shape hides a later one behind it, and shapes at the same depth keep list order only with GL_LEQUAL.
             // See-through colors and smooth circle edges need blending with GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA.
+            // Keep face culling off, spheres are drawn with their back faces.
             [[nodiscard]] std::expected<void, error> draw(std::span<const shape_instance> instances,
                                                           const components::camera_matrices &camera);
         };

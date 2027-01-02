@@ -1,5 +1,5 @@
 function(gamecoe_embed_shaders target_name)
-    foreach(shader_file shape_2d.vert shape_2d.frag)
+    foreach(shader_file shape_2d.vert shape_2d.frag sphere.vert sphere.frag)
         set(shader_path ${GAMECOE_SOURCE_ROOT_DIR}/assets/shaders/${shader_file})
         string(MAKE_C_IDENTIFIER ${shader_file} shader_name)
         file(READ ${shader_path} ${shader_name})
