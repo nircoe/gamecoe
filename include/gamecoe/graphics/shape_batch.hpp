@@ -59,7 +59,9 @@ namespace gamecoe
             // With depth writes off, a later shape always covers an earlier one. With depth writes on, a nearer
             // shape hides a later one behind it, and shapes at the same depth keep list order only with GL_LEQUAL.
             // See-through colors and smooth circle edges need blending with GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA.
-            // Keep face culling off, spheres are drawn with their back faces.
+            // Keep face culling off, spheres are drawn with their back faces, and keep glFrontFace at GL_CCW.
+            // It changes the current shader program, the bound vertex array and uniform binding point 0 (create()
+            // takes that point too), so set yours again after it.
             [[nodiscard]] std::expected<void, error> draw(std::span<const shape_instance> instances,
                                                           const components::camera_matrices &camera);
         };
