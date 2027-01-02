@@ -3,6 +3,7 @@
 #include <glad/gl.h>
 #include <gtest/gtest.h>
 #include <testcoe.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <utility>
 
@@ -74,6 +75,27 @@ TEST_F(GraphicsBufferTests, UploadData)
     // Test 2: second upload reuses the already-allocated storage
     auto second = result->upload_data(data, sizeof(data));
     EXPECT_TRUE(second.has_value());
+
+    const auto storage_size = [&result]
+    {
+        GLint size = 0;
+        glBindBuffer(GL_ARRAY_BUFFER, result->id());
+        glGetBufferParameteriv(GL_ARRAY_BUFFER, GL_BUFFER_SIZE, &size);
+        return static_cast<std::size_t>(size);
+    };
+    const float more_data[16] = {};
+
+    // Test 3: a slightly bigger upload doubles the storage
+    EXPECT_TRUE(result->upload_data(more_data, 5 * sizeof(float)).has_value());
+    EXPECT_EQ(storage_size(), 2 * sizeof(data));
+
+    // Test 4: an upload that fits keeps the storage
+    EXPECT_TRUE(result->upload_data(more_data, 8 * sizeof(float)).has_value());
+    EXPECT_EQ(storage_size(), 2 * sizeof(data));
+
+    // Test 5: an upload bigger than double gets exactly its size
+    EXPECT_TRUE(result->upload_data(more_data, sizeof(more_data)).has_value());
+    EXPECT_EQ(storage_size(), sizeof(more_data));
 }
 
 //==============================================================================
