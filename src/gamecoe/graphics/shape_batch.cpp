@@ -1,9 +1,9 @@
+#include <gamecoe/component/transform.hpp>
 #include <gamecoe/graphics/shape_batch.hpp>
 #include <gamecoe/utils/error_handler.hpp>
 #include <gamecoe/utils/geometry.hpp>
 #include <gamecoe_config.hpp>
 #include <cassert>
-#include <cmath>
 #include <cstddef>
 #include <utility>
 
@@ -55,13 +55,6 @@ namespace gamecoe
                 if (kind == std::to_underlying(shape::box)) return draw_group::box;
                 if (kind == std::to_underlying(shape::sphere)) return draw_group::sphere;
                 return draw_group::shape_2d;
-            }
-
-            [[nodiscard]] bool is_singular(const glm::mat3 &axes)
-            {
-                constexpr float EPSILON = 1e-6f;
-                const float size = glm::length(axes[0]) * glm::length(axes[1]) * glm::length(axes[2]);
-                return std::abs(glm::determinant(axes)) <= size * EPSILON;
             }
 #endif
         } // namespace
@@ -131,7 +124,7 @@ namespace gamecoe
                 assert(instance.kind != shape::invalid && "shape_batch::draw(): instance has an invalid shape");
                 const bool is_known = instance.kind >= shape::triangle && instance.kind <= shape::sphere;
                 if (!is_known || instance.color.alpha() == 0) continue;
-                if (instance.kind == shape::sphere && is_singular(glm::mat3(instance.model))) continue;
+                if (instance.kind == shape::sphere && !internal::is_invertible(glm::mat3(instance.model))) continue;
 
                 glm::mat4 camera_relative = instance.model;
                 camera_relative[3] -= camera_position;

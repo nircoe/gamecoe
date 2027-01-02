@@ -17,7 +17,6 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
-#include <span>
 #include <utility>
 #include <vector>
 
@@ -28,6 +27,7 @@ namespace
 {
     constexpr int TARGET_SIZE = 64;
     constexpr glm::vec3 CAMERA_POSITION{ 100.0f, 50.0f, 10.0f };
+    const glm::vec3 TILTED_AXIS = glm::normalize(glm::vec3(1.0f, 2.0f, 3.0f));
 
     // One world unit is one pixel, and the camera is away from the origin.
     components::camera_matrices pixel_camera()
@@ -89,6 +89,32 @@ namespace
         return depth;
     }
 
+    // Reads the target once, then calls check(x, y, color) for each pixel.
+    template <typename Check>
+    void for_each_pixel(const Check &check)
+    {
+        std::vector<std::array<std::uint8_t, 4>> target(TARGET_SIZE * TARGET_SIZE);
+        glReadPixels(0, 0, TARGET_SIZE, TARGET_SIZE, GL_RGBA, GL_UNSIGNED_BYTE, target.data());
+        for (int y = 0; y < TARGET_SIZE; ++y)
+        {
+            for (int x = 0; x < TARGET_SIZE; ++x)
+            {
+                const auto &rgba = target[y * TARGET_SIZE + x];
+                check(x, y, color(rgba[0], rgba[1], rgba[2]));
+            }
+        }
+    }
+
+    void expect_disc(float radius)
+    {
+        for_each_pixel([&](int x, int y, const color &seen)
+        {
+            const float distance = distance_from(TARGET_SIZE / 2.0f, x, y);
+            if (std::abs(distance - radius) < 0.05f) return;
+            EXPECT_EQ(seen.red() > 0, distance < radius) << x << ", " << y;
+        });
+    }
+
     void clear_target()
     {
         glDepthMask(GL_TRUE);
@@ -145,7 +171,7 @@ protected:
         glDeleteRenderbuffers(2, m_renderbuffers.data());
     }
 
-    void draw(std::span<const shape_instance> instances, const components::camera_matrices &camera = pixel_camera())
+    void draw(const std::vector<shape_instance> &instances, const components::camera_matrices &camera = pixel_camera())
     {
         EXPECT_TRUE(m_batch->draw(instances, camera).has_value());
     }
@@ -153,21 +179,18 @@ protected:
     void expect_blended_once(shape kind, const glm::mat4 &model, const components::camera_matrices &camera)
     {
         clear_target();
-        draw(std::vector<shape_instance>{ { model, colors::white(), kind } }, camera);
+        draw({ { model, colors::white(), kind } }, camera);
         std::vector<int> opaque;
-        for (int y = 0; y < TARGET_SIZE; ++y)
-            for (int x = 0; x < TARGET_SIZE; ++x)
-                opaque.push_back(pixel(x, y).red());
+        for_each_pixel([&](int, int, const color &seen) { opaque.push_back(seen.red()); });
         EXPECT_GT(pixel(32, 32).red(), 0);
 
         for (GLboolean depth_writes : { GL_FALSE, GL_TRUE })
         {
             clear_target();
             glDepthMask(depth_writes);
-            draw(std::vector<shape_instance>{ { model, color(255, 255, 255, 128), kind } }, camera);
-            for (int y = 0; y < TARGET_SIZE; ++y)
-                for (int x = 0; x < TARGET_SIZE; ++x)
-                    EXPECT_NEAR(pixel(x, y).red(), opaque[y * TARGET_SIZE + x] * 128 / 255, 1) << x << ", " << y;
+            draw({ { model, color(255, 255, 255, 128), kind } }, camera);
+            for_each_pixel([&](int x, int y, const color &seen)
+            { EXPECT_NEAR(seen.red(), opaque[y * TARGET_SIZE + x] * 128 / 255, 1) << x << ", " << y; });
         }
     }
 };
@@ -180,9 +203,9 @@ TEST_F(ShapeBatchTests, Shapes2D)
 {
     // Test 1: triangle, rectangle and circle from one list
     {
-        draw(std::vector<shape_instance>{ { at_pixel(16, 48, 20), colors::orange(), shape::triangle },
-                                          { at_pixel(48, 48, 20), colors::royal_blue(), shape::rectangle },
-                                          { at_pixel(32, 16, 20), colors::crimson(), shape::circle } });
+        draw({ { at_pixel(16, 48, 20), colors::orange(), shape::triangle },
+               { at_pixel(48, 48, 20), colors::royal_blue(), shape::rectangle },
+               { at_pixel(32, 16, 20), colors::crimson(), shape::circle } });
 
         EXPECT_EQ(pixel(16, 48), colors::orange());
         EXPECT_EQ(pixel(8, 39), colors::orange());
@@ -201,8 +224,7 @@ TEST_F(ShapeBatchTests, Shapes2D)
     {
         clear_target();
         const glm::mat4 rotated = glm::rotate(at_pixel(32, 32, 1), glm::radians(45.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-        draw(std::vector<shape_instance>{
-            { glm::scale(rotated, glm::vec3(40.0f, 6.0f, 1.0f)), colors::lime(), shape::rectangle } });
+        draw({ { glm::scale(rotated, glm::vec3(40.0f, 6.0f, 1.0f)), colors::lime(), shape::rectangle } });
 
         EXPECT_EQ(pixel(42, 42), colors::lime());
         EXPECT_EQ(pixel(21, 21), colors::lime());
@@ -213,7 +235,7 @@ TEST_F(ShapeBatchTests, Shapes2D)
     // Test 3: color alpha blends with what is behind
     {
         clear_target();
-        draw(std::vector<shape_instance>{ { at_pixel(32, 32, 20), color(255, 0, 255, 128), shape::rectangle } });
+        draw({ { at_pixel(32, 32, 20), color(255, 0, 255, 128), shape::rectangle } });
 
         EXPECT_NEAR(pixel(32, 32).red(), 128, 1);
         EXPECT_EQ(pixel(32, 32).green(), 0);
@@ -223,11 +245,11 @@ TEST_F(ShapeBatchTests, Shapes2D)
     // Test 4: a shorter list after a longer one draws only its own shapes
     {
         clear_target();
-        draw(std::vector<shape_instance>{ { at_pixel(16, 16, 20), colors::red(), shape::rectangle },
-                                          { at_pixel(48, 48, 20), colors::red(), shape::triangle },
-                                          { at_pixel(16, 48, 20), colors::red(), shape::circle } });
+        draw({ { at_pixel(16, 16, 20), colors::red(), shape::rectangle },
+               { at_pixel(48, 48, 20), colors::red(), shape::triangle },
+               { at_pixel(16, 48, 20), colors::red(), shape::circle } });
         clear_target();
-        draw(std::vector<shape_instance>{ { at_pixel(48, 16, 20), colors::cyan(), shape::circle } });
+        draw({ { at_pixel(48, 16, 20), colors::cyan(), shape::circle } });
 
         EXPECT_EQ(pixel(48, 16), colors::cyan());
         EXPECT_EQ(pixel(16, 16), colors::black());
@@ -239,17 +261,14 @@ TEST_F(ShapeBatchTests, Shapes2D)
     {
         constexpr float center = TARGET_SIZE / 2.0f;
         clear_target();
-        draw(std::vector<shape_instance>{ { at_pixel(center, center, 47), colors::lime(), shape::triangle } });
+        draw({ { at_pixel(center, center, 47), colors::lime(), shape::triangle } });
 
-        for (int y = 0; y < TARGET_SIZE; ++y)
+        for_each_pixel([&](int x, int y, const color &seen)
         {
-            for (int x = 0; x < TARGET_SIZE; ++x)
-            {
-                const float depth = triangle_depth(center, 47, x, y);
-                if (std::abs(depth) < 0.01f) continue;
-                EXPECT_EQ(pixel(x, y), depth > 0.0f ? colors::lime() : colors::black()) << x << ", " << y;
-            }
-        }
+            const float depth = triangle_depth(center, 47, x, y);
+            if (std::abs(depth) < 0.01f) return;
+            EXPECT_EQ(seen, depth > 0.0f ? colors::lime() : colors::black()) << x << ", " << y;
+        });
     }
 }
 
@@ -257,11 +276,11 @@ TEST_F(ShapeBatchTests, AllShapes)
 {
     const glm::mat4 turned =
         glm::rotate(at_pixel(48, 48, 16, -30.0f), glm::radians(45.0f), glm::vec3(0.0f, 1.0f, 0.0f));
-    draw(std::vector<shape_instance>{ { at_pixel(12, 12, 16), colors::orange(), shape::triangle },
-                                      { at_pixel(16.5f, 48.5f, 20, -30.0f), colors::red(), shape::sphere },
-                                      { at_pixel(32, 12, 16), colors::royal_blue(), shape::rectangle },
-                                      { turned, colors::lime(), shape::box },
-                                      { at_pixel(52, 12, 16), colors::crimson(), shape::circle } });
+    draw({ { at_pixel(12, 12, 16), colors::orange(), shape::triangle },
+           { at_pixel(16.5f, 48.5f, 20, -30.0f), colors::red(), shape::sphere },
+           { at_pixel(32, 12, 16), colors::royal_blue(), shape::rectangle },
+           { turned, colors::lime(), shape::box },
+           { at_pixel(52, 12, 16), colors::crimson(), shape::circle } });
 
     EXPECT_EQ(pixel(12, 12), colors::orange());
     EXPECT_EQ(pixel(5, 18), colors::black());
@@ -288,8 +307,8 @@ TEST_F(ShapeBatchTests, SkippedInstances)
 {
     // Test 1: alpha 0 leaves no depth behind, so it can't hide a later shape
     {
-        draw(std::vector<shape_instance>{ { at_pixel(32, 32, 20, 1.0f), color(255, 0, 0, 0), shape::rectangle },
-                                          { at_pixel(32, 32, 20), colors::lime(), shape::rectangle } });
+        draw({ { at_pixel(32, 32, 20, 1.0f), color(255, 0, 0, 0), shape::rectangle },
+               { at_pixel(32, 32, 20), colors::lime(), shape::rectangle } });
         EXPECT_EQ(pixel(32, 32), colors::lime());
     }
 
@@ -301,7 +320,7 @@ TEST_F(ShapeBatchTests, SkippedInstances)
         glUseProgram(0);
 
         draw({});
-        draw(std::vector<shape_instance>{ { at_pixel(32, 32, 20), color(255, 0, 0, 0), shape::circle } });
+        draw({ { at_pixel(32, 32, 20), color(255, 0, 0, 0), shape::circle } });
 
         GLint program = -1;
         glGetIntegerv(GL_CURRENT_PROGRAM, &program);
@@ -313,16 +332,15 @@ TEST_F(ShapeBatchTests, SkippedInstances)
 
     // Test 3: a sphere with a zero scale axis draws nothing and leaves no depth behind, also under a rotated parent
     {
-        const glm::vec3 axis = glm::normalize(glm::vec3(1.0f, 2.0f, 3.0f));
         const glm::mat4 zero_scale = glm::scale(at_pixel(32, 32, 20), glm::vec3(1.0f, 1.0f, 0.0f));
-        const glm::mat4 rotated_child = glm::rotate(zero_scale, 0.7f, axis);
+        const glm::mat4 rotated_child = glm::rotate(zero_scale, 0.7f, TILTED_AXIS);
         const glm::mat4 rotated_parent =
-            glm::scale(glm::rotate(at_pixel(32, 32, 20), 0.7f, axis), { 1.0f, 1.0f, 0.0f });
-        for (const glm::mat4 &model : { zero_scale, rotated_child, glm::rotate(rotated_parent, 0.9f, axis) })
+            glm::scale(glm::rotate(at_pixel(32, 32, 20), 0.7f, TILTED_AXIS), { 1.0f, 1.0f, 0.0f });
+        for (const glm::mat4 &model : { zero_scale, rotated_child, glm::rotate(rotated_parent, 0.9f, TILTED_AXIS) })
         {
             clear_target();
-            draw(std::vector<shape_instance>{ { model, colors::red(), shape::sphere },
-                                              { at_pixel(32, 32, 60, -30.0f), colors::lime(), shape::rectangle } });
+            draw({ { model, colors::red(), shape::sphere },
+                   { at_pixel(32, 32, 60, -30.0f), colors::lime(), shape::rectangle } });
             for (int y = 10; y < 54; ++y)
                 for (int x = 10; x < 54; ++x)
                     EXPECT_EQ(pixel(x, y), colors::lime()) << x << ", " << y;
@@ -351,34 +369,31 @@ TEST_F(ShapeBatchTests, CircleEdges)
 
     // Test 1: the soft edge is inside the radius
     {
-        draw(std::vector<shape_instance>{ { at_pixel(center, center, 40), colors::white(), shape::circle } });
+        draw({ { at_pixel(center, center, 40), colors::white(), shape::circle } });
 
         int soft_pixels = 0;
-        for (int y = 0; y < TARGET_SIZE; ++y)
+        for_each_pixel([&](int x, int y, const color &seen)
         {
-            for (int x = 0; x < TARGET_SIZE; ++x)
+            const float distance = distance_from(center, x, y);
+            const int red = seen.red();
+            if (distance >= 20.0f)
             {
-                const float distance = distance_from(center, x, y);
-                const int red = pixel(x, y).red();
-                if (distance >= 20.0f)
-                {
-                    EXPECT_EQ(red, 0) << x << ", " << y;
-                }
-                if (distance <= 18.0f)
-                {
-                    EXPECT_EQ(red, 255) << x << ", " << y;
-                }
-                if (red > 0 && red < 255) ++soft_pixels;
+                EXPECT_EQ(red, 0) << x << ", " << y;
             }
-        }
+            if (distance <= 18.0f)
+            {
+                EXPECT_EQ(red, 255) << x << ", " << y;
+            }
+            if (red > 0 && red < 255) ++soft_pixels;
+        });
         EXPECT_GT(soft_pixels, 0);
     }
 
     // Test 2: the corners don't hide a later shape behind them
     {
         clear_target();
-        draw(std::vector<shape_instance>{ { at_pixel(center, center, 40, 1.0f), colors::red(), shape::circle },
-                                          { at_pixel(center, center, 60), colors::lime(), shape::rectangle } });
+        draw({ { at_pixel(center, center, 40, 1.0f), colors::red(), shape::circle },
+               { at_pixel(center, center, 60), colors::lime(), shape::rectangle } });
 
         EXPECT_EQ(pixel(32, 32), colors::red());
         for (int x : { 13, 50 })
@@ -389,17 +404,14 @@ TEST_F(ShapeBatchTests, CircleEdges)
     // Test 3: a circle on a circle of the same color has no dark ring
     {
         clear_target();
-        draw(std::vector<shape_instance>{ { at_pixel(center, center, 56), colors::white(), shape::circle },
-                                          { at_pixel(center, center, 30, 1.0f), colors::white(), shape::circle } });
+        draw({ { at_pixel(center, center, 56), colors::white(), shape::circle },
+               { at_pixel(center, center, 30, 1.0f), colors::white(), shape::circle } });
 
-        for (int y = 0; y < TARGET_SIZE; ++y)
+        for_each_pixel([&](int x, int y, const color &seen)
         {
-            for (int x = 0; x < TARGET_SIZE; ++x)
-            {
-                if (distance_from(center, x, y) > 25.0f) continue;
-                EXPECT_EQ(pixel(x, y), colors::white()) << x << ", " << y;
-            }
-        }
+            if (distance_from(center, x, y) > 25.0f) return;
+            EXPECT_EQ(seen, colors::white()) << x << ", " << y;
+        });
     }
 }
 
@@ -410,37 +422,23 @@ TEST_F(ShapeBatchTests, CircleEdges)
 TEST_F(ShapeBatchTests, SphereSurface)
 {
     constexpr float center = TARGET_SIZE / 2.0f;
-    const auto expect_disc = [](float radius)
-    {
-        for (int y = 0; y < TARGET_SIZE; ++y)
-        {
-            for (int x = 0; x < TARGET_SIZE; ++x)
-            {
-                const float distance = distance_from(center, x, y);
-                if (std::abs(distance - radius) < 0.05f) continue;
-                EXPECT_EQ(pixel(x, y).red() > 0, distance < radius) << x << ", " << y;
-            }
-        }
-    };
 
     // Test 1: an orthographic sphere is a clean disc
     {
-        draw(std::vector<shape_instance>{ { at_pixel(center, center, 40, -30.0f), colors::white(), shape::sphere } });
+        draw({ { at_pixel(center, center, 40, -30.0f), colors::white(), shape::sphere } });
         expect_disc(20.0f);
     }
 
     // Test 2: a shape that cuts through the sphere leaves only the cap in front of it, 12 in front of the center
     {
-        draw(std::vector<shape_instance>{ { at_pixel(center, center, 60, -18.0f), colors::blue(), shape::rectangle } });
+        draw({ { at_pixel(center, center, 60, -18.0f), colors::blue(), shape::rectangle } });
         expect_disc(16.0f);
     }
 
     // Test 3: a perspective sphere, radius 1 and 2 away is 30 degrees from the center to the edge
     {
         clear_target();
-        draw(std::vector<shape_instance>{ { in_front_of_camera(2.0f, glm::vec3(2.0f)), colors::white(),
-                                            shape::sphere } },
-             perspective_camera());
+        draw({ { in_front_of_camera(2.0f, glm::vec3(2.0f)), colors::white(), shape::sphere } }, perspective_camera());
         expect_disc(center * std::tan(glm::radians(30.0f)));
     }
 }
@@ -450,8 +448,7 @@ TEST_F(ShapeBatchTests, SphereBlendedOnce)
     // Test 1: orthographic, turned so more than one side of the mesh faces the camera
     for (const glm::vec3 &scale : { glm::vec3(1.0f), glm::vec3(-1.0f), glm::vec3(-1.0f, 1.0f, 1.0f) })
     {
-        const glm::mat4 turned =
-            glm::rotate(at_pixel(32, 32, 30, -30.0f), 0.7f, glm::normalize(glm::vec3(1.0f, 2.0f, 3.0f)));
+        const glm::mat4 turned = glm::rotate(at_pixel(32, 32, 30, -30.0f), 0.7f, TILTED_AXIS);
         expect_blended_once(shape::sphere, glm::scale(turned, scale), pixel_camera());
     }
 
@@ -470,39 +467,26 @@ TEST_F(ShapeBatchTests, SphereOnNearPlane)
     {
         clear_target();
         const float z = near_plane - 12.0f;
-        draw(std::vector<shape_instance>{ { at_pixel(center, center, size, z), colors::white(), shape::sphere },
-                                          { at_pixel(center, center, 60, z), colors::blue(), shape::rectangle } });
-        for (int y = 0; y < TARGET_SIZE; ++y)
+        draw({ { at_pixel(center, center, size, z), colors::white(), shape::sphere },
+               { at_pixel(center, center, 60, z), colors::blue(), shape::rectangle } });
+        for_each_pixel([&](int x, int y, const color &seen)
         {
-            for (int x = 0; x < TARGET_SIZE; ++x)
+            const float distance = distance_from(center, x, y);
+            if (distance > 29.0f || std::abs(distance - 16.0f) < 0.05f || std::abs(distance - 20.0f) < 0.05f) return;
+            const bool is_sphere = distance > 16.0f && distance < 20.0f;
+            EXPECT_EQ(seen.red() > 0, is_sphere) << x << ", " << y;
+            if (!is_sphere)
             {
-                const float distance = distance_from(center, x, y);
-                if (distance > 29.0f || std::abs(distance - 16.0f) < 0.05f || std::abs(distance - 20.0f) < 0.05f)
-                    continue;
-                const bool is_sphere = distance > 16.0f && distance < 20.0f;
-                EXPECT_EQ(pixel(x, y).red() > 0, is_sphere) << x << ", " << y;
-                if (!is_sphere)
-                {
-                    EXPECT_EQ(pixel(x, y), colors::blue()) << x << ", " << y;
-                }
+                EXPECT_EQ(seen, colors::blue()) << x << ", " << y;
             }
-        }
+        });
     }
 
     // Test 2: cut 16 behind its center, only the back of the sphere is left
     {
         clear_target();
-        draw(std::vector<shape_instance>{
-            { at_pixel(center, center, 40, near_plane + 16.0f), colors::white(), shape::sphere } });
-        for (int y = 0; y < TARGET_SIZE; ++y)
-        {
-            for (int x = 0; x < TARGET_SIZE; ++x)
-            {
-                const float distance = distance_from(center, x, y);
-                if (std::abs(distance - 12.0f) < 0.05f) continue;
-                EXPECT_EQ(pixel(x, y).red() > 0, distance < 12.0f) << x << ", " << y;
-            }
-        }
+        draw({ { at_pixel(center, center, 40, near_plane + 16.0f), colors::white(), shape::sphere } });
+        expect_disc(12.0f);
     }
 
     // Test 3: a perspective camera inside the sphere sees it everywhere, at its real depth, also when mirrored
@@ -511,35 +495,29 @@ TEST_F(ShapeBatchTests, SphereOnNearPlane)
         components::camera_matrices camera = perspective_camera();
         camera.view = glm::scale(glm::mat4(1.0f), glm::vec3(view_scale_x, 1.0f, 1.0f)) * camera.view;
         clear_target();
-        draw(
-            std::vector<shape_instance>{
-                { in_front_of_camera(0.5f, glm::vec3(size)), colors::white(), shape::sphere },
-                { in_front_of_camera(2.6f, glm::vec3(9.0f)), colors::red(), shape::rectangle },
-                { in_front_of_camera(1.0f, glm::vec3(0.5f)), colors::blue(), shape::rectangle } },
-            camera);
-        for (int y = 0; y < TARGET_SIZE; ++y)
+        draw({ { in_front_of_camera(0.5f, glm::vec3(size)), colors::white(), shape::sphere },
+               { in_front_of_camera(2.6f, glm::vec3(9.0f)), colors::red(), shape::rectangle },
+               { in_front_of_camera(1.0f, glm::vec3(0.5f)), colors::blue(), shape::rectangle } },
+             camera);
+        for_each_pixel([&](int x, int y, const color &seen)
         {
-            for (int x = 0; x < TARGET_SIZE; ++x)
+            const bool is_blue = x >= 24 && x < 40 && y >= 24 && y < 40;
+            if (is_blue)
             {
-                const bool is_blue = x >= 24 && x < 40 && y >= 24 && y < 40;
-                if (is_blue)
-                {
-                    EXPECT_EQ(pixel(x, y), colors::blue()) << x << ", " << y;
-                }
-                else
-                {
-                    EXPECT_GT(pixel(x, y).green(), 0) << x << ", " << y;
-                }
+                EXPECT_EQ(seen, colors::blue()) << x << ", " << y;
             }
-        }
+            else
+            {
+                EXPECT_GT(seen.green(), 0) << x << ", " << y;
+            }
+        });
     }
 
     // Test 4: a sphere around a camera that looks away from its center is still seen, one behind it is not
     for (float distance : { -1.0f, -3.0f })
     {
         clear_target();
-        draw(std::vector<shape_instance>{ { in_front_of_camera(distance, glm::vec3(4.0f)), colors::white(),
-                                            shape::sphere } },
+        draw({ { in_front_of_camera(distance, glm::vec3(4.0f)), colors::white(), shape::sphere } },
              perspective_camera());
         EXPECT_EQ(pixel(32, 32).red() > 0, distance > -2.0f);
         EXPECT_EQ(pixel(2, 2).red() > 0, distance > -2.0f);
@@ -552,18 +530,18 @@ TEST_F(ShapeBatchTests, SphereOnNearPlane)
 
 TEST_F(ShapeBatchTests, BoxBlendedOnce)
 {
-    const glm::vec3 axis = glm::normalize(glm::vec3(1.0f, 2.0f, 3.0f));
-
     // Test 1: every side of the box faces the camera in one of the turns
     for (float angle : { 0.0f, 0.7f, 1.6f, 2.4f, 3.2f, 4.0f, 5.5f })
     {
         for (const glm::vec3 &scale : { glm::vec3(1.0f), glm::vec3(-1.0f), glm::vec3(-1.0f, 1.0f, 1.0f) })
         {
-            expect_blended_once(shape::box, glm::scale(glm::rotate(at_pixel(32, 32, 30, -30.0f), angle, axis), scale),
-                                pixel_camera());
             expect_blended_once(shape::box,
-                                glm::scale(glm::rotate(in_front_of_camera(2.5f, glm::vec3(2.0f)), angle, axis), scale),
-                                perspective_camera());
+                                glm::scale(glm::rotate(at_pixel(32, 32, 30, -30.0f), angle, TILTED_AXIS), scale),
+                                pixel_camera());
+            expect_blended_once(
+                shape::box,
+                glm::scale(glm::rotate(in_front_of_camera(2.5f, glm::vec3(2.0f)), angle, TILTED_AXIS), scale),
+                perspective_camera());
         }
     }
 
@@ -571,13 +549,14 @@ TEST_F(ShapeBatchTests, BoxBlendedOnce)
     for (float angle : { 0.0f, 0.7f, 3.2f, 4.0f })
     {
         const glm::vec3 zero_axis{ 1.0f, 1.0f, 0.0f };
-        const glm::mat4 orthographic = glm::scale(glm::rotate(at_pixel(32, 32, 30, -30.0f), angle, axis), zero_axis);
+        const glm::mat4 orthographic =
+            glm::scale(glm::rotate(at_pixel(32, 32, 30, -30.0f), angle, TILTED_AXIS), zero_axis);
         const glm::mat4 perspective =
-            glm::scale(glm::rotate(in_front_of_camera(2.5f, glm::vec3(2.0f)), angle, axis), zero_axis);
+            glm::scale(glm::rotate(in_front_of_camera(2.5f, glm::vec3(2.0f)), angle, TILTED_AXIS), zero_axis);
         for (float child_angle : { 0.0f, 0.9f })
         {
-            expect_blended_once(shape::box, glm::rotate(orthographic, child_angle, axis), pixel_camera());
-            expect_blended_once(shape::box, glm::rotate(perspective, child_angle, axis), perspective_camera());
+            expect_blended_once(shape::box, glm::rotate(orthographic, child_angle, TILTED_AXIS), pixel_camera());
+            expect_blended_once(shape::box, glm::rotate(perspective, child_angle, TILTED_AXIS), perspective_camera());
         }
     }
 }
@@ -587,8 +566,7 @@ TEST_F(ShapeBatchTests, BoxOnNearPlane)
     constexpr float center = TARGET_SIZE / 2.0f;
     constexpr float near_plane = CAMERA_POSITION.z - 0.1f;
     const color half_white(255, 255, 255, 128);
-    const glm::mat4 world_turn =
-        glm::rotate(glm::mat4(1.0f), glm::radians(90.0f), glm::normalize(glm::vec3(1.0f, 2.0f, 3.0f)));
+    const glm::mat4 world_turn = glm::rotate(glm::mat4(1.0f), glm::radians(90.0f), TILTED_AXIS);
 
     // Test 1: a box with its front corner cut off shows its inside there, behind a shape at the center
     for (const auto &[turn, view_scale_x] :
@@ -602,28 +580,24 @@ TEST_F(ShapeBatchTests, BoxOnNearPlane)
             const float z = near_plane - 8.0f;
             const glm::mat4 box =
                 glm::rotate(at_pixel(center, center, 30, z), glm::radians(45.0f), glm::vec3(0.0f, 1.0f, 0.0f));
-            const auto expect_columns = [](float inner_half_width, int inner, int outer)
+            const auto expect_columns = [](int inner, int outer)
             {
-                for (int y = 0; y < TARGET_SIZE; ++y)
+                const float half_width = 15.0f * std::sqrt(2.0f);
+                for_each_pixel([&](int x, int y, const color &seen)
                 {
-                    for (int x = 0; x < TARGET_SIZE; ++x)
-                    {
-                        const float from_center = std::abs(static_cast<float>(x) + 0.5f - center);
-                        const bool is_box = from_center < 15.0f * std::sqrt(2.0f) && y >= 17 && y < 47;
-                        const int expected = !is_box ? 0 : from_center < inner_half_width ? inner : outer;
-                        EXPECT_NEAR(pixel(x, y).red(), expected, 1) << x << ", " << y;
-                    }
-                }
+                    const float from_center = std::abs(static_cast<float>(x) + 0.5f - center);
+                    const bool is_box = from_center < half_width && y >= 17 && y < 47;
+                    const int expected = !is_box ? 0 : from_center < half_width - 8.0f ? inner : outer;
+                    EXPECT_NEAR(seen.red(), expected, 1) << x << ", " << y;
+                });
             };
 
             clear_target();
-            draw(std::vector<shape_instance>{ { turn * glm::scale(box, scale), half_white, shape::box } }, camera);
-            expect_columns(15.0f * std::sqrt(2.0f) - 8.0f, 128, 128);
+            draw({ { turn * glm::scale(box, scale), half_white, shape::box } }, camera);
+            expect_columns(128, 128);
 
-            draw(std::vector<shape_instance>{ { turn * at_pixel(center, center, 60, z), colors::blue(),
-                                                shape::rectangle } },
-                 camera);
-            expect_columns(15.0f * std::sqrt(2.0f) - 8.0f, 0, 128);
+            draw({ { turn * at_pixel(center, center, 60, z), colors::blue(), shape::rectangle } }, camera);
+            expect_columns(0, 128);
         }
     }
 
@@ -633,10 +607,8 @@ TEST_F(ShapeBatchTests, BoxOnNearPlane)
         const glm::mat4 model =
             glm::rotate(in_front_of_camera(0.5f, glm::vec3(size)), 0.7f, glm::vec3(0.0f, 1.0f, 0.0f));
         clear_target();
-        draw(std::vector<shape_instance>{ { model, half_white, shape::box } }, perspective_camera());
-        for (int y = 0; y < TARGET_SIZE; ++y)
-            for (int x = 0; x < TARGET_SIZE; ++x)
-                EXPECT_NEAR(pixel(x, y).red(), 128, 1) << x << ", " << y;
+        draw({ { model, half_white, shape::box } }, perspective_camera());
+        for_each_pixel([&](int x, int y, const color &seen) { EXPECT_NEAR(seen.red(), 128, 1) << x << ", " << y; });
     }
 }
 
@@ -648,11 +620,11 @@ TEST_F(ShapeBatchTests, ListOrder)
 {
     // Test 1: shapes at the same depth keep list order, whatever their kind
     {
-        draw(std::vector<shape_instance>{ { at_pixel(32, 32, 60), colors::red(), shape::rectangle },
-                                          { at_pixel(32, 32, 50), colors::lime(), shape::triangle },
-                                          { at_pixel(32, 32, 20), colors::blue(), shape::rectangle },
-                                          { at_pixel(32, 32, 12), colors::yellow(), shape::triangle },
-                                          { at_pixel(32, 32, 6), colors::cyan(), shape::circle } });
+        draw({ { at_pixel(32, 32, 60), colors::red(), shape::rectangle },
+               { at_pixel(32, 32, 50), colors::lime(), shape::triangle },
+               { at_pixel(32, 32, 20), colors::blue(), shape::rectangle },
+               { at_pixel(32, 32, 12), colors::yellow(), shape::triangle },
+               { at_pixel(32, 32, 6), colors::cyan(), shape::circle } });
 
         EXPECT_EQ(pixel(4, 60), colors::red());
         EXPECT_EQ(pixel(12, 9), colors::lime());
@@ -665,9 +637,9 @@ TEST_F(ShapeBatchTests, ListOrder)
     {
         clear_target();
         glDepthMask(GL_FALSE);
-        draw(std::vector<shape_instance>{ { at_pixel(32, 32, 40, 2.0f), colors::red(), shape::rectangle },
-                                          { at_pixel(32, 32, 40, 1.0f), colors::lime(), shape::triangle },
-                                          { at_pixel(32, 32, 10), colors::blue(), shape::rectangle } });
+        draw({ { at_pixel(32, 32, 40, 2.0f), colors::red(), shape::rectangle },
+               { at_pixel(32, 32, 40, 1.0f), colors::lime(), shape::triangle },
+               { at_pixel(32, 32, 10), colors::blue(), shape::rectangle } });
 
         EXPECT_EQ(pixel(14, 50), colors::red());
         EXPECT_EQ(pixel(18, 14), colors::lime());
@@ -678,12 +650,12 @@ TEST_F(ShapeBatchTests, ListOrder)
     {
         clear_target();
         glDepthMask(GL_FALSE);
-        draw(std::vector<shape_instance>{ { at_pixel(32, 32, 60, 0.0f), colors::red(), shape::rectangle },
-                                          { at_pixel(32, 32, 50, -30.0f), colors::lime(), shape::sphere },
-                                          { at_pixel(32, 32, 32, -40.0f), colors::blue(), shape::box },
-                                          { at_pixel(32, 32, 24, -50.0f), colors::yellow(), shape::circle },
-                                          { at_pixel(32, 32, 14, -60.0f), colors::red(), shape::sphere },
-                                          { at_pixel(32, 32, 4, -70.0f), colors::cyan(), shape::box } });
+        draw({ { at_pixel(32, 32, 60, 0.0f), colors::red(), shape::rectangle },
+               { at_pixel(32, 32, 50, -30.0f), colors::lime(), shape::sphere },
+               { at_pixel(32, 32, 32, -40.0f), colors::blue(), shape::box },
+               { at_pixel(32, 32, 24, -50.0f), colors::yellow(), shape::circle },
+               { at_pixel(32, 32, 14, -60.0f), colors::red(), shape::sphere },
+               { at_pixel(32, 32, 4, -70.0f), colors::cyan(), shape::box } });
 
         EXPECT_EQ(pixel(4, 4), colors::red());
         EXPECT_EQ(pixel(32, 10), color(0, 51, 0));
@@ -707,21 +679,17 @@ TEST_F(ShapeBatchTests, CameraFarFromOrigin)
 
     const glm::vec3 position = far_away - glm::vec3(0.0f, 0.0f, 10.0f);
     const glm::mat4 model = glm::scale(glm::translate(glm::mat4(1.0f), position), glm::vec3(0.1f));
-    draw(std::vector<shape_instance>{ { model, colors::red(), shape::rectangle } }, camera);
+    draw({ { model, colors::red(), shape::rectangle } }, camera);
 
-    for (int y = 0; y < TARGET_SIZE; ++y)
+    for_each_pixel([&](int x, int y, const color &seen)
     {
-        for (int x = 0; x < TARGET_SIZE; ++x)
-        {
-            const bool is_inside = x >= 16 && x < 48 && y >= 16 && y < 48;
-            EXPECT_EQ(pixel(x, y), is_inside ? colors::red() : colors::black()) << x << ", " << y;
-        }
-    }
+        const bool is_inside = x >= 16 && x < 48 && y >= 16 && y < 48;
+        EXPECT_EQ(seen, is_inside ? colors::red() : colors::black()) << x << ", " << y;
+    });
 }
 
 TEST_F(ShapeBatchTests, FlippedProjection)
 {
-    const glm::vec3 axis = glm::normalize(glm::vec3(1.0f, 2.0f, 3.0f));
     for (const glm::vec3 &flip :
          { glm::vec3(1.0f, -1.0f, 1.0f), glm::vec3(-1.0f, 1.0f, 1.0f), glm::vec3(-1.0f, -1.0f, 1.0f) })
     {
@@ -733,19 +701,17 @@ TEST_F(ShapeBatchTests, FlippedProjection)
         // Test 1: a box hides a later shape that cuts through its center
         {
             clear_target();
-            draw(std::vector<shape_instance>{ { glm::rotate(at_pixel(32, 32, 30, -30.0f), 0.7f, axis), colors::white(),
-                                                shape::box },
-                                              { at_pixel(32, 32, 60, -30.0f), colors::blue(), shape::rectangle } },
+            draw({ { glm::rotate(at_pixel(32, 32, 30, -30.0f), 0.7f, TILTED_AXIS), colors::white(), shape::box },
+                   { at_pixel(32, 32, 60, -30.0f), colors::blue(), shape::rectangle } },
                  orthographic);
             EXPECT_EQ(pixel(32, 32), colors::white());
             EXPECT_EQ(pixel(4, 4), colors::blue());
 
             clear_target();
-            draw(
-                std::vector<shape_instance>{
-                    { glm::rotate(in_front_of_camera(2.5f, glm::vec3(2.0f)), 0.7f, axis), colors::white(), shape::box },
-                    { in_front_of_camera(2.5f, glm::vec3(4.5f)), colors::blue(), shape::rectangle } },
-                perspective);
+            draw({ { glm::rotate(in_front_of_camera(2.5f, glm::vec3(2.0f)), 0.7f, TILTED_AXIS), colors::white(),
+                     shape::box },
+                   { in_front_of_camera(2.5f, glm::vec3(4.5f)), colors::blue(), shape::rectangle } },
+                 perspective);
             EXPECT_EQ(pixel(32, 32), colors::white());
             EXPECT_EQ(pixel(4, 4), colors::blue());
         }
@@ -754,27 +720,22 @@ TEST_F(ShapeBatchTests, FlippedProjection)
         {
             const float z = CAMERA_POSITION.z - 0.1f - 12.0f;
             clear_target();
-            draw(std::vector<shape_instance>{ { at_pixel(32, 32, 40, z), colors::white(), shape::sphere } },
-                 orthographic);
+            draw({ { at_pixel(32, 32, 40, z), colors::white(), shape::sphere } }, orthographic);
             EXPECT_GT(pixel(32, 32).red(), 0);
-            draw(std::vector<shape_instance>{ { at_pixel(32, 32, 10, z), colors::blue(), shape::rectangle } },
-                 orthographic);
+            draw({ { at_pixel(32, 32, 10, z), colors::blue(), shape::rectangle } }, orthographic);
             EXPECT_EQ(pixel(32, 32), colors::blue());
 
             clear_target();
-            draw(std::vector<shape_instance>{ { in_front_of_camera(0.5f, glm::vec3(4.0f)), colors::white(),
-                                                shape::sphere } },
-                 perspective);
-            for (int y = 0; y < TARGET_SIZE; ++y)
-                for (int x = 0; x < TARGET_SIZE; ++x)
-                    EXPECT_GT(pixel(x, y).red(), 0) << x << ", " << y;
+            draw({ { in_front_of_camera(0.5f, glm::vec3(4.0f)), colors::white(), shape::sphere } }, perspective);
+            for_each_pixel([&](int x, int y, const color &seen) { EXPECT_GT(seen.red(), 0) << x << ", " << y; });
         }
 
         // Test 3: see-through boxes and spheres are blended once
         for (shape kind : { shape::box, shape::sphere })
         {
-            expect_blended_once(kind, glm::rotate(at_pixel(32, 32, 30, -30.0f), 0.7f, axis), orthographic);
-            expect_blended_once(kind, glm::rotate(in_front_of_camera(2.5f, glm::vec3(2.0f)), 0.7f, axis), perspective);
+            expect_blended_once(kind, glm::rotate(at_pixel(32, 32, 30, -30.0f), 0.7f, TILTED_AXIS), orthographic);
+            expect_blended_once(kind, glm::rotate(in_front_of_camera(2.5f, glm::vec3(2.0f)), 0.7f, TILTED_AXIS),
+                                perspective);
         }
     }
 }
@@ -807,7 +768,7 @@ TEST_F(ShapeBatchTests, OlderErrorIgnored)
 
     // Test 2: draw
     glEnable(GL_NONE);
-    draw(std::vector<shape_instance>{ { at_pixel(32, 32, 20), colors::red(), shape::rectangle } });
+    draw({ { at_pixel(32, 32, 20), colors::red(), shape::rectangle } });
 }
 
 //==============================================================================
