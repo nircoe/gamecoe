@@ -141,7 +141,7 @@ protected:
 //                        Drawing
 //==============================================================================
 
-TEST_F(ShapeBatchTests, FlatShapes)
+TEST_F(ShapeBatchTests, Shapes2D)
 {
     // Test 1: triangle, rectangle and circle from one list
     {
@@ -372,6 +372,21 @@ TEST_F(ShapeBatchTests, CameraSurvivesOtherUniformBuffer)
     draw(instances);
     EXPECT_EQ(pixel(48, 16), colors::red());
     EXPECT_EQ(pixel(16, 48), colors::black());
+}
+
+//==============================================================================
+//                        Older Errors
+//==============================================================================
+
+TEST_F(ShapeBatchTests, OlderErrorIgnored)
+{
+    // Test 1: create
+    glEnable(GL_NONE);
+    EXPECT_TRUE(shape_batch::create().has_value());
+
+    // Test 2: draw
+    glEnable(GL_NONE);
+    draw(std::vector<shape_instance>{ { at_pixel(32, 32, 20), colors::red(), shape::rectangle } });
 }
 
 //==============================================================================

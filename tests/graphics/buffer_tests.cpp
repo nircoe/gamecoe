@@ -77,6 +77,30 @@ TEST_F(GraphicsBufferTests, UploadData)
 }
 
 //==============================================================================
+//                        Older Errors
+//==============================================================================
+
+TEST_F(GraphicsBufferTests, OlderErrorIgnored)
+{
+    SKIP_IF_NO_GL();
+
+    // Test 1: create a uniform buffer
+    glEnable(GL_NONE);
+    auto uniform = buffer::create_uniform_buffer(0);
+    ASSERT_TRUE(uniform.has_value());
+
+    const float data[] = { 0.0f, 1.0f, 2.0f, 3.0f };
+
+    // Test 2: upload that grows the storage
+    glEnable(GL_NONE);
+    EXPECT_TRUE(uniform->upload_data(data, sizeof(data)).has_value());
+
+    // Test 3: upload into the same storage
+    glEnable(GL_NONE);
+    EXPECT_TRUE(uniform->upload_data(data, sizeof(data)).has_value());
+}
+
+//==============================================================================
 //                        Move Construction
 //==============================================================================
 

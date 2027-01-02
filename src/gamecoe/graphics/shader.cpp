@@ -164,6 +164,8 @@ namespace gamecoe
             auto fragment_result = prepare_for_preprocessor(fragment_source, macros);
             if (!fragment_result) return std::unexpected(fragment_result.error());
 
+            internal::clear_error();
+
             const char *vertex_code = vertex_result->c_str();
             const char *fragment_code = fragment_result->c_str();
 

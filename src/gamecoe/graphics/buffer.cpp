@@ -68,6 +68,7 @@ namespace gamecoe
 
             if (target != GL_UNIFORM_BUFFER) return buffer{ id, target };
 
+            internal::clear_error();
             glBindBufferBase(target, binding_point, id);
             auto result = internal::check_error("buffer::create(): Uniform Buffer:");
             if (!result)
@@ -104,6 +105,7 @@ namespace gamecoe
             if (size > m_allocated_size)
             {
                 std::uint32_t usage = (m_target == GL_UNIFORM_BUFFER) ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW;
+                internal::clear_error();
     #if GAMECOE_HAS_DSA
                 glNamedBufferData(m_id, size, nullptr, usage);
     #else
@@ -115,13 +117,14 @@ namespace gamecoe
                 m_allocated_size = size;
             }
 
+            internal::clear_debug_error();
     #if GAMECOE_HAS_DSA
             glNamedBufferSubData(m_id, 0, size, data);
     #else
             bind();
             glBufferSubData(m_target, 0, size, data);
     #endif
-            return internal::check_error("buffer::upload_data():");
+            return internal::check_debug_error("buffer::upload_data():");
 #else
             return std::unexpected(internal::make_error(error_code::unsupported_platform,
                                                         "buffer::upload_data(): Only OpenGL supported at the moment"));

@@ -154,6 +154,18 @@ TEST_F(ShaderTests, CreationFromSource)
 }
 
 //==============================================================================
+//                        Older Errors
+//==============================================================================
+
+TEST_F(ShaderTests, OlderErrorIgnored)
+{
+    SKIP_IF_NO_GL();
+
+    glEnable(GL_NONE);
+    EXPECT_TRUE(shader::create_from_source(valid_vertex_source, valid_fragment_source).has_value());
+}
+
+//==============================================================================
 //                        Uniform Setters
 //==============================================================================
 

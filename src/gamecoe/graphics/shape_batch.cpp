@@ -52,6 +52,8 @@ namespace gamecoe
         std::expected<shape_batch, error> shape_batch::create()
         {
 #if GAMECOE_USE_OPENGL
+            internal::clear_error();
+
             auto shape_2d = shader::create_from_source(internal::SHAPE_2D_VERT, internal::SHAPE_2D_FRAG);
             if (!shape_2d) return std::unexpected(shape_2d.error());
 
@@ -101,13 +103,15 @@ namespace gamecoe
                                                      [[maybe_unused]] const components::camera_matrices &camera)
         {
 #if GAMECOE_USE_OPENGL
+            internal::clear_debug_error();
+
             m_instances.clear();
             for (const shape_instance &instance : instances)
             {
                 assert(instance.kind != shape::invalid && "shape_batch::draw(): instance has an invalid shape");
-                const bool is_flat = instance.kind == shape::triangle || instance.kind == shape::rectangle ||
-                                     instance.kind == shape::circle;
-                if (!is_flat || instance.color.alpha() == 0) continue;
+                const bool is_2d = instance.kind == shape::triangle || instance.kind == shape::rectangle ||
+                                   instance.kind == shape::circle;
+                if (!is_2d || instance.color.alpha() == 0) continue;
 
                 const glm::mat4 rows = glm::transpose(instance.model);
                 m_instances.push_back(
@@ -135,7 +139,7 @@ namespace gamecoe
                                     static_cast<GLsizei>(m_instances.size()));
             m_quad.unbind();
 
-            return internal::check_error("shape_batch::draw():");
+            return internal::check_debug_error("shape_batch::draw():");
 #else
             return std::unexpected(internal::make_error(error_code::unsupported_platform,
                                                         "shape_batch::draw(): Only OpenGL supported at the moment"));

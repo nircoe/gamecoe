@@ -99,6 +99,28 @@ TEST_F(TextureTests, SetParametersSuccess)
 }
 
 //==============================================================================
+//                        Older Errors
+//==============================================================================
+
+TEST_F(TextureTests, OlderErrorIgnored)
+{
+    SKIP_IF_NO_GL();
+
+    auto path = write_temp_ppm("texture_tests_older_error.ppm", 2, 2);
+
+    glEnable(GL_NONE);
+    auto result = texture::create_2d(path.string());
+    ASSERT_TRUE(result.has_value());
+
+    glEnable(GL_NONE);
+    auto params = result->set_parameters(texture_wrap::repeat, texture_wrap::repeat, texture_filter::linear,
+                                         texture_filter::linear);
+    EXPECT_TRUE(params.has_value());
+
+    std::filesystem::remove(path);
+}
+
+//==============================================================================
 //                        Move Construction
 //==============================================================================
 

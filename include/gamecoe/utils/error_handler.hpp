@@ -45,5 +45,22 @@ namespace gamecoe
 
         // Clears any existing API errors (currently only OpenGL supported)
         void clear_error();
+
+        // For per-frame code, does nothing in Release.
+        [[nodiscard]] inline std::expected<void, error> check_debug_error([[maybe_unused]] const char *method)
+        {
+#ifdef NDEBUG
+            return {};
+#else
+            return check_error(method);
+#endif
+        }
+
+        inline void clear_debug_error()
+        {
+#ifndef NDEBUG
+            clear_error();
+#endif
+        }
     } // namespace internal
 } // namespace gamecoe
