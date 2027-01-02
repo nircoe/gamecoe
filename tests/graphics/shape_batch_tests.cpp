@@ -524,6 +524,25 @@ TEST_F(ShapeBatchTests, SphereOnNearPlane)
     }
 }
 
+TEST_F(ShapeBatchTests, SphereOnFarPlane)
+{
+    constexpr float center = TARGET_SIZE / 2.0f;
+    constexpr float far_plane = CAMERA_POSITION.z - 100.0f;
+
+    // Test 1: a sphere with its center in front of the far plane is whole, though its far side is cut
+    {
+        draw({ { at_pixel(center, center, 40, far_plane + 10.0f), colors::white(), shape::sphere } });
+        expect_disc(20.0f);
+    }
+
+    // Test 2: with its center 12 behind the far plane, only the part in front of it is left
+    {
+        clear_target();
+        draw({ { at_pixel(center, center, 40, far_plane - 12.0f), colors::white(), shape::sphere } });
+        expect_disc(16.0f);
+    }
+}
+
 //==============================================================================
 //                        Boxes
 //==============================================================================

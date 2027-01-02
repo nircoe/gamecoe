@@ -14,9 +14,9 @@ layout (std140) uniform CameraMatrices
 
 const float RADIUS = 0.5;
 
-bool isCutByNearPlane(vec4 clipPos)
+bool isOutsideDepthRange(vec4 clipPos)
 {
-    return clipPos.z < -clipPos.w;
+    return abs(clipPos.z) > clipPos.w;
 }
 
 vec3 calculateShadedColor(vec3 normal, vec3 viewDirection)
@@ -52,13 +52,13 @@ void main()
     float hit = middle - halfChord;
     float normalSign = 1.0;
     vec4 clipPos = projection * view * vec4(worldPos + worldRay * (hit / rayLength), 1.0);
-    // gl_FragDepth is clamped, not clipped, so a hit before the near plane would cover everything
-    if (isCutByNearPlane(clipPos))
+    // gl_FragDepth is clamped, not clipped, so a hit past the near or far plane would still be drawn
+    if (isOutsideDepthRange(clipPos))
     {
         hit = middle + halfChord;
         normalSign = -1.0;
         clipPos = projection * view * vec4(worldPos + worldRay * (hit / rayLength), 1.0);
-        if (isCutByNearPlane(clipPos)) discard;
+        if (isOutsideDepthRange(clipPos)) discard;
     }
 
     vec3 normal = normalSign * normalize(normalMatrix * (localPos + hit * direction));

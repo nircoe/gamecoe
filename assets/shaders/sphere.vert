@@ -29,4 +29,6 @@ void main()
     bool isCameraMirrored = (determinant(mat2(projection)) < 0.0) != (determinant(mat3(view)) < 0.0);
     mirrored = isCameraMirrored != (determinant(modelRows) < 0.0) ? 1u : 0u;
     gl_Position = projection * view * vec4(worldPos, 1.0);
+    // Keeps the far plane from clipping the back faces. The fragment shader writes the real depth.
+    gl_Position.z = 0.0;
 }
