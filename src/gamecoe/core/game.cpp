@@ -870,6 +870,7 @@ namespace gamecoe
             // Rendering wires in here later.
 
             soundcoe::update();
+            input::internal::end_frame();
         }
     }
 

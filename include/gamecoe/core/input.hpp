@@ -17,6 +17,7 @@ namespace gamecoe
             void mouse_button_callback(GLFWwindow *window, int button, int action, int mods);
 
             void update();
+            void end_frame();
         } // namespace internal
 
         /// @brief Keyboard keys

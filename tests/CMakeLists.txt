@@ -10,6 +10,7 @@ add_executable(gamecoe_tests
     utils/geometry_tests.cpp
     core/window_tests.cpp
     core/time_tests.cpp
+    core/input_tests.cpp
     core/game_tests.cpp
     graphics/buffer_tests.cpp
     graphics/vertex_array_tests.cpp

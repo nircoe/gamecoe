@@ -1,7 +1,10 @@
 #include <gamecoe/core/input.hpp>
 #include <gamecoe_config.hpp>
 #include <GLFW/glfw3.h>
+#include <array>
+#include <cstddef>
 #include <unordered_map>
+#include <utility>
 
 #if GAMECOE_LOGGING
     #include <logcoe.hpp>
@@ -19,11 +22,15 @@ namespace gamecoe
             glm::vec2 g_previous_mouse_position_normalized = glm::vec2(0.0f, 0.0f);
             glm::vec2 g_current_mouse_position_normalized = glm::vec2(0.0f, 0.0f);
 
-            std::unordered_map<key, bool> g_previous_pressed_keys = {};
-            std::unordered_map<key, bool> g_current_pressed_keys = {};
+            constexpr std::size_t KEY_COUNT = static_cast<std::size_t>(std::to_underlying(key::num_lock)) + 1;
+            constexpr std::size_t MOUSE_BUTTON_COUNT =
+                static_cast<std::size_t>(std::to_underlying(mouse_button::right)) + 1;
 
-            std::unordered_map<mouse_button, bool> g_previous_pressed_mouse_buttons = {};
-            std::unordered_map<mouse_button, bool> g_current_pressed_mouse_buttons = {};
+            std::array<bool, KEY_COUNT> g_previous_pressed_keys = {};
+            std::array<bool, KEY_COUNT> g_current_pressed_keys = {};
+
+            std::array<bool, MOUSE_BUTTON_COUNT> g_previous_pressed_mouse_buttons = {};
+            std::array<bool, MOUSE_BUTTON_COUNT> g_current_pressed_mouse_buttons = {};
 
             std::unordered_map<int, key> g_glfw_to_key = { { GLFW_KEY_A, key::a },
                                                            { GLFW_KEY_B, key::b },
@@ -145,6 +152,13 @@ namespace gamecoe
                 { GLFW_MOUSE_BUTTON_MIDDLE, mouse_button::middle },
                 { GLFW_MOUSE_BUTTON_RIGHT, mouse_button::right }
             };
+
+            template <typename Enum, std::size_t N>
+            bool is_pressed(const std::array<bool, N> &states, Enum value)
+            {
+                const auto index = static_cast<std::size_t>(std::to_underlying(value));
+                return index < N && states[index];
+            }
         } // anonymous namespace
 
         namespace internal
@@ -171,7 +185,7 @@ namespace gamecoe
                     return logcoe::warning(
                         "gamecoe::input: Unsupported key, look at gamecoe/core/input.hpp for supported keys");
 
-                g_current_pressed_keys[g_glfw_to_key[key]] =
+                g_current_pressed_keys[std::to_underlying(g_glfw_to_key[key])] =
                     (action == GLFW_PRESS || action == GLFW_REPEAT); // false if GLFW_RELEASE
             }
 
@@ -184,19 +198,22 @@ namespace gamecoe
                     return logcoe::warning("gamecoe::input: Unsupported mouse button, look at gamecoe/core/input.hpp "
                                            "for supported mouse buttons");
 
-                g_current_pressed_mouse_buttons[g_glfw_to_mouse_button[button]] =
+                g_current_pressed_mouse_buttons[std::to_underlying(g_glfw_to_mouse_button[button])] =
                     action == GLFW_PRESS; // false if GLFW_RELEASE
             }
 
             void update()
+            {
+                glfwPollEvents();
+            }
+
+            void end_frame()
             {
                 g_previous_mouse_position = g_current_mouse_position;
                 g_previous_mouse_position_normalized = g_current_mouse_position_normalized;
 
                 g_previous_pressed_keys = g_current_pressed_keys;
                 g_previous_pressed_mouse_buttons = g_current_pressed_mouse_buttons;
-
-                glfwPollEvents();
             }
         } // namespace internal
 
@@ -222,42 +239,44 @@ namespace gamecoe
 
         bool pressed(key key_)
         {
-            return !g_previous_pressed_keys[key_] && g_current_pressed_keys[key_];
+            return !is_pressed(g_previous_pressed_keys, key_) && is_pressed(g_current_pressed_keys, key_);
         }
 
         bool pressed(mouse_button button)
         {
-            return !g_previous_pressed_mouse_buttons[button] && g_current_pressed_mouse_buttons[button];
+            return !is_pressed(g_previous_pressed_mouse_buttons, button) &&
+                   is_pressed(g_current_pressed_mouse_buttons, button);
         }
 
         bool released(key key_)
         {
-            return g_previous_pressed_keys[key_] && !g_current_pressed_keys[key_];
+            return is_pressed(g_previous_pressed_keys, key_) && !is_pressed(g_current_pressed_keys, key_);
         }
 
         bool released(mouse_button button)
         {
-            return g_previous_pressed_mouse_buttons[button] && !g_current_pressed_mouse_buttons[button];
+            return is_pressed(g_previous_pressed_mouse_buttons, button) &&
+                   !is_pressed(g_current_pressed_mouse_buttons, button);
         }
 
         bool down(key key_)
         {
-            return g_current_pressed_keys[key_];
+            return is_pressed(g_current_pressed_keys, key_);
         }
 
         bool down(mouse_button button)
         {
-            return g_current_pressed_mouse_buttons[button];
+            return is_pressed(g_current_pressed_mouse_buttons, button);
         }
 
         bool up(key key_)
         {
-            return !g_current_pressed_keys[key_];
+            return !is_pressed(g_current_pressed_keys, key_);
         }
 
         bool up(mouse_button button)
         {
-            return !g_current_pressed_mouse_buttons[button];
+            return !is_pressed(g_current_pressed_mouse_buttons, button);
         }
 
     } // namespace input
