@@ -9,6 +9,7 @@
 #include <gamecoe/entity/command_buffer.hpp>
 #include <gamecoe/entity/entities.hpp>
 #include <gamecoe/entity/entity.hpp>
+#include <gamecoe/graphics/shape_batch.hpp>
 #include <gamecoe/system/collision_system.hpp>
 #include <gamecoe/system/scheduler.hpp>
 #include <gamecoe/system/system.hpp>
@@ -80,6 +81,7 @@ namespace gamecoe
 
         gamecoe::entities m_entities;
         std::optional<gamecoe::window> m_window;
+        std::optional<graphics::shape_batch> m_shape_batch;
         std::flat_map<scene_id, scene_metadata> m_scenes;
         std::vector<scene_id> m_active_scenes; // sorted by layer
         std::vector<pending_scene_op> m_pending_scene_ops;
@@ -94,7 +96,7 @@ namespace gamecoe
         color m_background_color;
         bool m_playing = false;
 
-        game(gamecoe::window &&main_window, const color &background_color);
+        game(gamecoe::window &&main_window, graphics::shape_batch &&shape_batch, const color &background_color);
         scene_metadata *find_scene(scene_id id);
         const scene_metadata *find_scene(scene_id id) const;
         void insert_active_scene_sorted(scene_id id, std::int8_t layer);

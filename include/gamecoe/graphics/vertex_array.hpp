@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <span>
 
 namespace gamecoe
 {
@@ -41,16 +42,9 @@ namespace gamecoe
             [[nodiscard]] std::size_t index_count() const noexcept;
             [[nodiscard]] bool has_indices() const noexcept;
 
-            [[nodiscard]] static std::expected<vertex_array, error> create(const float *vertices,
-                                                                           std::size_t vertex_count,
+            [[nodiscard]] static std::expected<vertex_array, error> create(std::span<const float> vertices,
                                                                            std::size_t vertex_size,
-                                                                           const std::uint32_t *indices = nullptr,
-                                                                           std::size_t index_count = 0);
-
-            [[nodiscard]] static const vertex_array *triangle();
-            [[nodiscard]] static const vertex_array *rectangle();
-            [[nodiscard]] static const vertex_array *box();
-            static void destroy_shape_vertex_arrays();
+                                                                           std::span<const std::uint32_t> indices = {});
         };
     } // namespace graphics
 } // namespace gamecoe

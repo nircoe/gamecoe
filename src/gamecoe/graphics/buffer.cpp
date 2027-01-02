@@ -1,6 +1,7 @@
 #include <gamecoe/graphics/buffer.hpp>
 #include <gamecoe/utils/error_handler.hpp>
 #include <gamecoe_config.hpp>
+#include <algorithm>
 
 #if GAMECOE_USE_OPENGL
     #include <glad/gl.h>
@@ -56,12 +57,6 @@ namespace gamecoe
                                                     [[maybe_unused]] std::uint32_t binding_point)
         {
 #if GAMECOE_USE_OPENGL
-    #if !GAMECOE_HAS_UBO
-            if (target == GL_UNIFORM_BUFFER)
-                return std::unexpected(
-                    internal::make_error(error_code::unsupported_feature,
-                                         "buffer::create(): OpenGL version doesn't support Uniform Buffer"));
-    #endif
             std::uint32_t id = 0;
     #if GAMECOE_HAS_DSA
             glCreateBuffers(1, &id);
@@ -74,6 +69,7 @@ namespace gamecoe
 
             if (target != GL_UNIFORM_BUFFER) return buffer{ id, target };
 
+            internal::clear_error();
             glBindBufferBase(target, binding_point, id);
             auto result = internal::check_error("buffer::create(): Uniform Buffer:");
             if (!result)
@@ -109,25 +105,29 @@ namespace gamecoe
 #if GAMECOE_USE_OPENGL
             if (size > m_allocated_size)
             {
+                // At least double, so a size that grows every frame doesn't reallocate every frame.
+                const std::size_t new_size = std::max(size, m_allocated_size * 2);
                 std::uint32_t usage = (m_target == GL_UNIFORM_BUFFER) ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW;
+                internal::clear_error();
     #if GAMECOE_HAS_DSA
-                glNamedBufferData(m_id, size, nullptr, usage);
+                glNamedBufferData(m_id, new_size, nullptr, usage);
     #else
                 bind();
-                glBufferData(m_target, size, nullptr, usage);
+                glBufferData(m_target, new_size, nullptr, usage);
     #endif
                 auto result = internal::check_error("buffer::upload_data():");
                 if (!result) return result;
-                m_allocated_size = size;
+                m_allocated_size = new_size;
             }
 
+            internal::clear_debug_error();
     #if GAMECOE_HAS_DSA
             glNamedBufferSubData(m_id, 0, size, data);
     #else
             bind();
             glBufferSubData(m_target, 0, size, data);
     #endif
-            return internal::check_error("buffer::upload_data():");
+            return internal::check_debug_error("buffer::upload_data():");
 #else
             return std::unexpected(internal::make_error(error_code::unsupported_platform,
                                                         "buffer::upload_data(): Only OpenGL supported at the moment"));

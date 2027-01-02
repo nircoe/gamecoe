@@ -124,6 +124,48 @@ TEST_F(ShaderTests, Creation)
 }
 
 //==============================================================================
+//                        Creation From Source
+//==============================================================================
+
+TEST_F(ShaderTests, CreationFromSource)
+{
+    SKIP_IF_NO_GL();
+
+    // Test 1: valid sources succeed
+    {
+        auto result = shader::create_from_source(valid_vertex_source, valid_fragment_source);
+        ASSERT_TRUE(result.has_value());
+        EXPECT_NE(result->id(), 0u);
+    }
+
+    // Test 2: a syntax error fails
+    {
+        auto result = shader::create_from_source(valid_vertex_source, "void main() { broken }\n");
+        ASSERT_FALSE(result.has_value());
+        EXPECT_EQ(result.error().code, error_code::shader_compilation_failure);
+    }
+
+    // Test 3: a version statement fails
+    {
+        auto result = shader::create_from_source("#version 330 core\n" + valid_vertex_source, valid_fragment_source);
+        ASSERT_FALSE(result.has_value());
+        EXPECT_EQ(result.error().code, error_code::invalid_argument);
+    }
+}
+
+//==============================================================================
+//                        Older Errors
+//==============================================================================
+
+TEST_F(ShaderTests, OlderErrorIgnored)
+{
+    SKIP_IF_NO_GL();
+
+    glEnable(GL_NONE);
+    EXPECT_TRUE(shader::create_from_source(valid_vertex_source, valid_fragment_source).has_value());
+}
+
+//==============================================================================
 //                        Uniform Setters
 //==============================================================================
 

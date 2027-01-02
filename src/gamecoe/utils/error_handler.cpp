@@ -29,7 +29,10 @@ namespace gamecoe
         void clear_error()
         {
 #if GAMECOE_USE_OPENGL
-            glGetError();
+            // OpenGL can hold more than one error. Capped so a broken context can't loop forever.
+            for (int i = 0; i < 16 && glGetError() != GL_NO_ERROR; ++i)
+            {
+            }
 #endif
         }
     } // namespace internal

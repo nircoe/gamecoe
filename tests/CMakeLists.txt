@@ -7,12 +7,16 @@ add_executable(gamecoe_tests
     utils/env_tests.cpp
     utils/frustum_tests.cpp
     utils/collision_tests.cpp
+    utils/geometry_tests.cpp
     core/window_tests.cpp
+    core/time_tests.cpp
+    core/input_tests.cpp
     core/game_tests.cpp
     graphics/buffer_tests.cpp
     graphics/vertex_array_tests.cpp
     graphics/shader_tests.cpp
     graphics/texture_tests.cpp
+    graphics/shape_batch_tests.cpp
     entity/entity_tests.cpp
     entity/sparse_set_tests.cpp
     entity/component_pool_tests.cpp

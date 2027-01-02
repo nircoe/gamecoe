@@ -1,9 +1,9 @@
 #include <gamecoe/graphics/buffer.hpp>
-#include <gamecoe_config.hpp>
 #include <support/gl_context.hpp>
 #include <glad/gl.h>
 #include <gtest/gtest.h>
 #include <testcoe.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <utility>
 
@@ -45,7 +45,6 @@ TEST_F(GraphicsBufferTests, Creation)
         EXPECT_EQ(result->target(), static_cast<std::uint32_t>(GL_ELEMENT_ARRAY_BUFFER));
     }
 
-#if GAMECOE_HAS_UBO
     // Test 3: create uniform buffer
     {
         auto result = buffer::create_uniform_buffer(0);
@@ -54,7 +53,6 @@ TEST_F(GraphicsBufferTests, Creation)
         EXPECT_NE(result->id(), 0u);
         EXPECT_EQ(result->target(), static_cast<std::uint32_t>(GL_UNIFORM_BUFFER));
     }
-#endif
 }
 
 //==============================================================================
@@ -77,6 +75,51 @@ TEST_F(GraphicsBufferTests, UploadData)
     // Test 2: second upload reuses the already-allocated storage
     auto second = result->upload_data(data, sizeof(data));
     EXPECT_TRUE(second.has_value());
+
+    const auto storage_size = [&result]
+    {
+        GLint size = 0;
+        glBindBuffer(GL_ARRAY_BUFFER, result->id());
+        glGetBufferParameteriv(GL_ARRAY_BUFFER, GL_BUFFER_SIZE, &size);
+        return static_cast<std::size_t>(size);
+    };
+    const float more_data[16] = {};
+
+    // Test 3: a slightly bigger upload doubles the storage
+    EXPECT_TRUE(result->upload_data(more_data, 5 * sizeof(float)).has_value());
+    EXPECT_EQ(storage_size(), 2 * sizeof(data));
+
+    // Test 4: an upload that fits keeps the storage
+    EXPECT_TRUE(result->upload_data(more_data, 8 * sizeof(float)).has_value());
+    EXPECT_EQ(storage_size(), 2 * sizeof(data));
+
+    // Test 5: an upload bigger than double gets exactly its size
+    EXPECT_TRUE(result->upload_data(more_data, sizeof(more_data)).has_value());
+    EXPECT_EQ(storage_size(), sizeof(more_data));
+}
+
+//==============================================================================
+//                        Older Errors
+//==============================================================================
+
+TEST_F(GraphicsBufferTests, OlderErrorIgnored)
+{
+    SKIP_IF_NO_GL();
+
+    // Test 1: create a uniform buffer
+    glEnable(GL_NONE);
+    auto uniform = buffer::create_uniform_buffer(0);
+    ASSERT_TRUE(uniform.has_value());
+
+    const float data[] = { 0.0f, 1.0f, 2.0f, 3.0f };
+
+    // Test 2: upload that grows the storage
+    glEnable(GL_NONE);
+    EXPECT_TRUE(uniform->upload_data(data, sizeof(data)).has_value());
+
+    // Test 3: upload into the same storage
+    glEnable(GL_NONE);
+    EXPECT_TRUE(uniform->upload_data(data, sizeof(data)).has_value());
 }
 
 //==============================================================================

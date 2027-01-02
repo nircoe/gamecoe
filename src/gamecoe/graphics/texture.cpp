@@ -111,6 +111,8 @@ namespace gamecoe
                                                             "texture::create_2d(): Failed to load texture: " + image));
             gc.m_data = data;
 
+            internal::clear_error();
+
             std::uint32_t id = 0;
     #if GAMECOE_HAS_DSA
             glCreateTextures(GL_TEXTURE_2D, 1, &id);
@@ -149,6 +151,8 @@ namespace gamecoe
             glTextureSubImage2D(id, 0, 0, 0, width, height, format, GL_UNSIGNED_BYTE, data);
     #else
             glTexImage2D(dimension, 0, format, width, height, 0, format, GL_UNSIGNED_BYTE, data);
+            // The default filter reads mipmaps, and a texture that misses levels samples black
+            if (!generate_mipmap) glTexParameteri(dimension, GL_TEXTURE_MAX_LEVEL, 0);
     #endif
             auto result = internal::check_error("texture::create_2d():");
             if (!result) return std::unexpected(result.error());
@@ -167,7 +171,6 @@ namespace gamecoe
     #if !GAMECOE_HAS_DSA
             glBindTexture(dimension, 0);
     #endif
-            internal::clear_error();
 
             gc.m_id = 0;
             return texture{ id, dimension };
@@ -212,6 +215,7 @@ namespace gamecoe
         {
 #if GAMECOE_USE_OPENGL
             GAMECOE_ASSERT_LOG(m_id != 0, "texture::set_parameters(): cannot set parameters on a moved-from texture");
+            internal::clear_error();
 
     #if !GAMECOE_HAS_DSA
             std::uint32_t current_texture = get_current_bound_texture_id(m_dimension);

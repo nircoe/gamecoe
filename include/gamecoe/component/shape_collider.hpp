@@ -19,5 +19,7 @@ namespace gamecoe
         };
 
         static_assert(std::is_standard_layout_v<shape_collider>);
+        static_assert(std::is_trivially_copyable_v<shape_collider>);
+        static_assert(sizeof(shape_collider) == 1);
     } // namespace components
 } // namespace gamecoe

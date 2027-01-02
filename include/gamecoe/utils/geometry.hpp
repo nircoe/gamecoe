@@ -16,22 +16,6 @@ namespace gamecoe
                 return { glm::vec3{ -0.5f, -0.5f, 0.0f }, glm::vec3{ 0.5f, -0.5f, 0.0f },
                          glm::vec3{ 0.0f, 0.5f, 0.0f } };
             }
-
-            [[nodiscard]] constexpr std::array<float, 9> vertices_flat() noexcept
-            {
-                constexpr auto verts = vertices();
-                return { verts[0].x, verts[0].y, verts[0].z, verts[1].x, verts[1].y,
-                         verts[1].z, verts[2].x, verts[2].y, verts[2].z };
-            }
-
-            [[nodiscard]] constexpr std::array<std::uint32_t, 3> indices() noexcept
-            {
-                return {
-                    0,
-                    1,
-                    2,
-                };
-            }
         } // namespace triangle
 
         namespace rectangle
@@ -40,13 +24,6 @@ namespace gamecoe
             {
                 return { glm::vec3{ -0.5f, -0.5f, 0.0f }, glm::vec3{ 0.5f, -0.5f, 0.0f }, glm::vec3{ 0.5f, 0.5f, 0.0f },
                          glm::vec3{ -0.5f, 0.5f, 0.0f } };
-            }
-
-            [[nodiscard]] constexpr std::array<float, 12> vertices_flat() noexcept
-            {
-                constexpr auto verts = vertices();
-                return { verts[0].x, verts[0].y, verts[0].z, verts[1].x, verts[1].y, verts[1].z,
-                         verts[2].x, verts[2].y, verts[2].z, verts[3].x, verts[3].y, verts[3].z };
             }
 
             [[nodiscard]] constexpr std::array<std::uint32_t, 6> indices() noexcept
@@ -77,8 +54,8 @@ namespace gamecoe
 
             [[nodiscard]] constexpr std::array<std::uint32_t, 36> indices() noexcept
             {
-                return { 0, 1, 2, 2, 3, 0, 4, 5, 6, 6, 7, 4, 7, 3, 0, 0, 4, 7,
-                         1, 5, 6, 6, 2, 1, 4, 0, 1, 1, 5, 4, 3, 7, 6, 6, 2, 3 };
+                return { 0, 1, 2, 2, 3, 0, 5, 4, 7, 7, 6, 5, 4, 0, 3, 3, 7, 4,
+                         1, 5, 6, 6, 2, 1, 4, 5, 1, 1, 0, 4, 3, 2, 6, 6, 7, 3 };
             }
         } // namespace box
 

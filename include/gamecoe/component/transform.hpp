@@ -109,5 +109,7 @@ namespace gamecoe
         };
 
         static_assert(std::is_standard_layout_v<transform>);
+        static_assert(std::is_trivially_copyable_v<transform>);
+        static_assert(sizeof(transform) == 40);
     } // namespace components
 } // namespace gamecoe
