@@ -1,11 +1,13 @@
 #include <gamecoe/graphics/vertex_array.hpp>
 #include <gamecoe/utils/error.hpp>
+#include <gamecoe_config.hpp>
 #include <support/gl_context.hpp>
 #include <gtest/gtest.h>
 #include <testcoe.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
+#include <vector>
 
 using namespace gamecoe;
 using namespace gamecoe::graphics;
@@ -84,6 +86,17 @@ TEST_F(VertexArrayTests, Creation)
         ASSERT_FALSE(result.has_value());
         EXPECT_EQ(result.error().code, error_code::invalid_argument);
     }
+
+#if GAMECOE_OPENGL_VERSION_AT_LEAST(4, 4)
+    // Test 6: a vertex too big for OpenGL fails
+    {
+        const std::vector<float> vertices(65536);
+
+        auto result = vertex_array::create(vertices, vertices.size());
+        ASSERT_FALSE(result.has_value());
+        EXPECT_EQ(result.error().code, error_code::opengl_error);
+    }
+#endif
 }
 
 //==============================================================================

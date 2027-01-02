@@ -174,11 +174,14 @@ namespace gamecoe
 
             std::optional<std::uint32_t> index_buffer_id;
             if (index_buffer) index_buffer_id = index_buffer->id();
+            internal::clear_error();
             setup_vertex_attributes(id, vertex_buffer.id(), index_buffer_id, vertex_size);
 
     #if !GAMECOE_HAS_DSA
             glBindVertexArray(0);
     #endif
+            auto setup = internal::check_error("vertex_array::create():");
+            if (!setup) return std::unexpected(setup.error());
 
             gc.id = 0;
             return vertex_array{ id, std::move(vertex_buffer), std::move(index_buffer), vertices.size() / vertex_size,
