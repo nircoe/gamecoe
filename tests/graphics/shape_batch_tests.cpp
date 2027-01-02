@@ -184,7 +184,7 @@ protected:
         for_each_pixel([&](int, int, const color &seen) { opaque.push_back(seen.red()); });
         EXPECT_GT(pixel(32, 32).red(), 0);
 
-        for (GLboolean depth_writes : { GL_FALSE, GL_TRUE })
+        for (const bool depth_writes : { false, true })
         {
             clear_target();
             glDepthMask(depth_writes);
