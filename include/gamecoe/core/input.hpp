@@ -18,6 +18,9 @@ namespace gamecoe
 
             void update();
             void end_frame();
+
+            /// @brief Clears the state left by an earlier game
+            void reset();
         } // namespace internal
 
         /// @brief Keyboard keys

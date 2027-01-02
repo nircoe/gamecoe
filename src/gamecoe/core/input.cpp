@@ -215,6 +215,15 @@ namespace gamecoe
                 g_previous_pressed_keys = g_current_pressed_keys;
                 g_previous_pressed_mouse_buttons = g_current_pressed_mouse_buttons;
             }
+
+            void reset()
+            {
+                g_current_mouse_position = glm::vec2(0.0f, 0.0f);
+                g_current_mouse_position_normalized = glm::vec2(0.0f, 0.0f);
+                g_current_pressed_keys = {};
+                g_current_pressed_mouse_buttons = {};
+                end_frame();
+            }
         } // namespace internal
 
         glm::vec2 mouse_position()

@@ -5,6 +5,7 @@
 #include <gamecoe/component/transform.hpp>
 #include <gamecoe/component/world_transform.hpp>
 #include <gamecoe/core/game.hpp>
+#include <gamecoe/core/input.hpp>
 #include <gamecoe/core/time.hpp>
 #include <gamecoe/entity/command_buffer.hpp>
 #include <gamecoe/entity/entities.hpp>
@@ -852,6 +853,30 @@ TEST_F(GameTests, SecondGameStartsWithZeroDeltaTime)
     g->play();
 
     EXPECT_EQ(first_delta, 0.0f);
+}
+
+TEST_F(GameTests, SecondGameStartsWithNothingPressed)
+{
+    GLFWwindow *window = glfwCreateWindow(320, 240, "GameTests.SecondGameStartsWithNothingPressed", nullptr, nullptr);
+    ASSERT_NE(window, nullptr);
+    input::internal::mouse_position_callback(window, 10.0, 20.0);
+    glfwDestroyWindow(window);
+    input::internal::key_callback(nullptr, GLFW_KEY_ESCAPE, 0, GLFW_PRESS, 0);
+    input::internal::mouse_button_callback(nullptr, GLFW_MOUSE_BUTTON_LEFT, GLFW_PRESS, 0);
+    input::internal::end_frame();
+
+    ASSERT_NO_FATAL_FAILURE(restart_game());
+
+    EXPECT_FALSE(input::down(input::key::escape));
+    EXPECT_FALSE(input::down(input::mouse_button::left));
+    EXPECT_EQ(input::mouse_position(), glm::vec2(0.0f));
+    EXPECT_EQ(input::mouse_position_normalized(), glm::vec2(0.0f));
+    EXPECT_EQ(input::mouse_delta(), glm::vec2(0.0f));
+
+    input::internal::key_callback(nullptr, GLFW_KEY_ESCAPE, 0, GLFW_PRESS, 0);
+    EXPECT_TRUE(input::pressed(input::key::escape));
+
+    input::internal::key_callback(nullptr, GLFW_KEY_ESCAPE, 0, GLFW_RELEASE, 0);
 }
 
 TEST_F(GameTests, QuitBeforePlayRunsNoFrame)
