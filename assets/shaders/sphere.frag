@@ -63,6 +63,6 @@ void main()
 
     vec3 normal = normalSign * normalize(normalMatrix * (localPos + hit * direction));
 
-    gl_FragDepth = (clipPos.z / clipPos.w) * 0.5 + 0.5;
+    gl_FragDepth = 0.5 * (gl_DepthRange.diff * clipPos.z / clipPos.w + gl_DepthRange.near + gl_DepthRange.far);
     FragColor = vec4(calculateShadedColor(normal, -normalize(worldRay)), color.a);
 }

@@ -543,6 +543,17 @@ TEST_F(ShapeBatchTests, SphereOnFarPlane)
     }
 }
 
+TEST_F(ShapeBatchTests, SphereKeepsDepthRange)
+{
+    glDepthRange(0.0, 0.1);
+    draw({ { at_pixel(32, 32, 40, -30.0f), colors::white(), shape::sphere },
+           { at_pixel(32, 32, 60, -40.0f), colors::blue(), shape::rectangle } });
+    glDepthRange(0.0, 1.0);
+
+    EXPECT_EQ(pixel(4, 4), colors::blue());
+    EXPECT_NE(pixel(32, 32), colors::blue());
+}
+
 //==============================================================================
 //                        Boxes
 //==============================================================================
