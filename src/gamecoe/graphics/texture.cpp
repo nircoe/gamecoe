@@ -151,6 +151,8 @@ namespace gamecoe
             glTextureSubImage2D(id, 0, 0, 0, width, height, format, GL_UNSIGNED_BYTE, data);
     #else
             glTexImage2D(dimension, 0, format, width, height, 0, format, GL_UNSIGNED_BYTE, data);
+            // The default filter reads mipmaps, and a texture that misses levels samples black
+            if (!generate_mipmap) glTexParameteri(dimension, GL_TEXTURE_MAX_LEVEL, 0);
     #endif
             auto result = internal::check_error("texture::create_2d():");
             if (!result) return std::unexpected(result.error());

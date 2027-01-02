@@ -1,8 +1,10 @@
+#include <gamecoe/graphics/shader.hpp>
 #include <gamecoe/graphics/texture.hpp>
 #include <support/gl_context.hpp>
 #include <glad/gl.h>
 #include <gtest/gtest.h>
 #include <testcoe.hpp>
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -76,6 +78,45 @@ TEST_F(TextureTests, Creation)
 
         std::filesystem::remove(path);
     }
+}
+
+TEST_F(TextureTests, SampledWithoutMipmaps)
+{
+    SKIP_IF_NO_GL();
+
+    auto path = write_temp_ppm("texture_tests_sampled.ppm", 4, 4);
+    auto result = texture::create_2d(path.string(), true, false);
+    std::filesystem::remove(path);
+    ASSERT_TRUE(result.has_value());
+
+    auto program = shader::create_from_source(
+        "void main() { gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }",
+        "uniform sampler2D image; out vec4 fragment; void main() { fragment = texture(image, vec2(0.5)); }");
+    ASSERT_TRUE(program.has_value());
+
+    std::uint32_t framebuffer = 0, renderbuffer = 0, vao = 0;
+    glGenFramebuffers(1, &framebuffer);
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glGenRenderbuffers(1, &renderbuffer);
+    glBindRenderbuffer(GL_RENDERBUFFER, renderbuffer);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, 1, 1);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, renderbuffer);
+    glViewport(0, 0, 1, 1);
+    glGenVertexArrays(1, &vao);
+    glBindVertexArray(vao);
+    glBindTexture(GL_TEXTURE_2D, result->id());
+    program->use();
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    std::array<std::uint8_t, 4> rgba{};
+    glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+    EXPECT_EQ(rgba[0], 255);
+
+    glBindVertexArray(0);
+    glDeleteVertexArrays(1, &vao);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glDeleteFramebuffers(1, &framebuffer);
+    glDeleteRenderbuffers(1, &renderbuffer);
 }
 
 //==============================================================================
